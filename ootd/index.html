@@ -995,6 +995,7 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newId=()=> (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+const fmtShort=key=>{ const [y,m,d]=key.split('-').map(Number); return `${y}.${m}.${d} (${'일월화수목금토'[new Date(y,m-1,d).getDay()]})`; };   // 2025.11.9 (일)
 function fmtKo(key, withYear=true){
   const [y,m,d]=key.split('-').map(Number);
   const w='일월화수목금토'[new Date(y,m-1,d).getDay()];
@@ -3080,7 +3081,7 @@ function renderWxFind(){
   const top = cats.map(c=>{ const arr=groups[c].sort((x,y)=>cnt[y]-cnt[x]||x.localeCompare(y)).slice(0,3);
     return `<div class="ln"><span class="cat">${esc(c)}</span><span class="it">${arr.map((t,i)=>`${i+1}. ${esc(nm(t))} <b>${cnt[t]}회</b>`).join('<br>')}</span></div>`; }).join('');
   const grid = rows.slice(0,60).map(r=>{ const ph=pm[r.d][0], [ic]=wxInfo(r.w.c);
-    return `<div class="wxf-cell" data-d="${r.d}"><img src="${ph.thumb}" alt="" loading="lazy"><div class="cap">${fmtKo(r.d,false)}<br>${ic} ${r.w.lo}°/${r.w.hi}°</div></div>`; }).join('');
+    return `<div class="wxf-cell" data-d="${r.d}"><img src="${ph.thumb}" alt="" loading="lazy"><div class="cap">${fmtShort(r.d)}<br>${ic} ${r.w.lo}°/${r.w.hi}°</div></div>`; }).join('');
   $('wxfList').innerHTML = `<div class="wxf-top"><div class="h">👕 이 날씨에 가장 많이 입은 옷 TOP3 (분류별)</div>${top||'<div class="saved">태그가 없어요</div>'}</div><div class="wxf-grid">${grid}</div>`+(rows.length>60?`<p class="saved" style="text-align:center;margin-top:8px">가까운 순 60일만 보여줘요</p>`:'');
 }
 $('wxfDays').onclick=e=>{ const b=e.target.closest('[data-d]'); if(!b) return; const x=(wxfFc[wxfCity]||{days:[]}).days.find(v=>v.d===b.dataset.d); if(!x) return;
@@ -3111,8 +3112,8 @@ function renderRecap(){
   let h=`<div class="rc-grid"><div class="rc-box"><div class="n">${rec.length}</div><div class="l">기록한 날</div></div><div class="rc-box"><div class="n">${diary.length}</div><div class="l">일기 쓴 날</div></div><div class="rc-box"><div class="n">${liked.length}</div><div class="l">♥ 좋아요</div></div></div>`;
   if(wxs.length) h+=`<div class="rc-h">🌤 날씨 (기록 ${wxs.length}일 기준)</div><div class="rc-row" style="cursor:default"><span>평균 기온</span><span class="c">최저 ${avg('lo')}° / 최고 ${avg('hi')}°</span></div><div class="rc-row" style="cursor:default"><span>비·눈 온 날</span><span class="c">${wet}일</span></div>`;
   h+='<div class="rc-h">👕 가장 많이 입은 옷</div>'+(top.length?top.map(([t,n],i)=>`<div class="rc-row" style="cursor:default"><span>${i+1}. #${esc(t)}</span><span class="c">${n}회</span></div>`).join(''):'<div class="saved">아직 없어요</div>');
-  h+=`<div class="rc-h">✨ 이 기간에 처음 입은 옷 ${fresh.length}개</div>`+(fresh.length?fresh.slice(0,12).map(t=>`<div class="rc-row" style="cursor:default"><span>#${esc(t)}</span><span class="s">${fmtKo(fs[t],false)}</span></div>`).join('')+(fresh.length>12?`<div class="saved" style="padding:6px 2px">…외 ${fresh.length-12}개</div>`:''):'<div class="saved">없어요</div>');
-  h+=`<div class="rc-h">♥ 좋아요한 일기</div>`+(liked.length?liked.slice(0,15).map(([d,e])=>`<div class="rc-row" data-d="${d}"><span style="min-width:0">${fmtKo(d,false)} <span class="s">${esc(((e.text||'').trim().split('\n')[0]||'').slice(0,28))}</span></span></div>`).join(''):'<div class="saved">없어요</div>');
+  h+=`<div class="rc-h">✨ 이 기간에 처음 입은 옷 ${fresh.length}개</div>`+(fresh.length?fresh.slice(0,12).map(t=>`<div class="rc-row" style="cursor:default"><span>#${esc(t)}</span><span class="s">${fmtShort(fs[t])}</span></div>`).join('')+(fresh.length>12?`<div class="saved" style="padding:6px 2px">…외 ${fresh.length-12}개</div>`:''):'<div class="saved">없어요</div>');
+  h+=`<div class="rc-h">♥ 좋아요한 일기</div>`+(liked.length?liked.slice(0,15).map(([d,e])=>`<div class="rc-row" data-d="${d}"><span style="min-width:0">${fmtShort(d)} <span class="s">${esc(((e.text||'').trim().split('\n')[0]||'').slice(0,28))}</span></span></div>`).join(''):'<div class="saved">없어요</div>');
   $('recapBody').innerHTML=h;
 }
 function stepRecap(n){ if(rc.mode==='month'){ const d=new Date(rc.y,rc.m+n,1); rc.y=d.getFullYear(); rc.m=d.getMonth(); } else rc.y+=n; renderRecap(); }
