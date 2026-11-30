@@ -2885,6 +2885,8 @@ function jumpToDay(d){
   if($('daySheet').classList.contains('open') && curDay){ flushDiary(); from={ type:'day', d:curDay, view:{...view}, scroll:sh('daySheet') }; }
   else if($('tagSheet').classList.contains('open')){ from={ type:'sheet', id:'tagSheet', view:{...view}, scroll:sh('tagSheet') }; closeSheet('tagSheet'); }
   else if($('searchSheet').classList.contains('open')){ from={ type:'sheet', id:'searchSheet', view:{...view}, scroll:sh('searchSheet') }; closeSheet('searchSheet'); }
+  else if($('wxFindSheet').classList.contains('open')){ from={ type:'sheet', id:'wxFindSheet', view:{...view}, scroll:sh('wxFindSheet') }; closeSheet('wxFindSheet'); }
+  else if($('recapSheet').classList.contains('open')){ from={ type:'sheet', id:'recapSheet', view:{...view}, scroll:sh('recapSheet') }; closeSheet('recapSheet'); }
   if(from) navStack.push(from);
   const [yy,mm]=d.split('-').map(Number); view={ y:yy, m:mm-1 }; renderCal();
   openDay(d); $('daySheet').querySelector('.sheet').scrollTop=0;
@@ -2895,6 +2897,8 @@ function navBack(){
   if(n.type==='day') openDay(n.d);
   else if(n.id==='tagSheet'){ renderLook(); openSheet('tagSheet'); }
   else if(n.id==='searchSheet'){ renderSearch(); openSheet('searchSheet'); }
+  else if(n.id==='wxFindSheet'){ renderWxFind(); openSheet('wxFindSheet'); const fc=wxfFc[wxfCity]; if(fc) renderFcDays(fc.days); }
+  else if(n.id==='recapSheet'){ renderRecap(); openSheet('recapSheet'); }
   const el=$(n.type==='day'?'daySheet':n.id).querySelector('.sheet');
   requestAnimationFrame(()=>{ el.scrollTop=n.scroll||0; });
 }
@@ -3085,7 +3089,7 @@ $('wxfCity').onchange=()=>{ wxfCity=$('wxfCity').value; wxfPick=null; renderWxFi
 $('wxFindBtn').onclick=()=>{ const w=curDay?wxOf(curDay):null; openWxFind(w?w.hi:null, w?w.lo:null); };
 $('wxfHi').onchange=$('wxfLo').onchange=()=>{ wxfPick=null; renderWxFind(); }; $('wxfLoOn').onchange=()=>{ wxfLoOn=$('wxfLoOn').checked; renderWxFind(); }; $('wxfRange').onchange=renderWxFind;
 $('wxfKind').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; wxfKind=b.dataset.k; renderWxFind(); };
-$('wxfList').onclick=e=>{ const r=e.target.closest('.wxf-cell[data-d]'); if(!r) return; navStack.length=0; openDay(r.dataset.d); };
+$('wxfList').onclick=e=>{ const r=e.target.closest('.wxf-cell[data-d]'); if(!r) return; jumpToDay(r.dataset.d); };   // 일기가 위에 뜨고, 닫으면 이 검색 결과로 돌아옴
 
 /* ---- 2. 월간·연간 회고 ---- */
 let rc={ mode:'month', y:new Date().getFullYear(), m:new Date().getMonth() };
@@ -3115,7 +3119,7 @@ function stepRecap(n){ if(rc.mode==='month'){ const d=new Date(rc.y,rc.m+n,1); r
 $('recapBtn').onclick=openRecap;
 $('recapPrev').onclick=()=>stepRecap(-1); $('recapNext').onclick=()=>stepRecap(1);
 $('recapMode').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; rc.mode=b.dataset.m; renderRecap(); };
-$('recapBody').onclick=e=>{ const r=e.target.closest('[data-d]'); if(!r) return; navStack.length=0; openDay(r.dataset.d); };
+$('recapBody').onclick=e=>{ const r=e.target.closest('[data-d]'); if(!r) return; jumpToDay(r.dataset.d); };
 
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
