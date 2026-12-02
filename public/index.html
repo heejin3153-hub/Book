@@ -1196,7 +1196,7 @@ function cleanPastedQuoteText(text){
     .filter(Boolean)
     .join('\n\n');
 }
-async function handleQuoteTextPaste(e, i){
+function handleQuoteTextPaste(e, i){
   const text = (e.clipboardData || window.clipboardData).getData('text/plain');
   if(!text) return; // 이미지 등 텍스트가 아니면 기본 동작 그대로 둠
   e.preventDefault();
@@ -1204,29 +1204,11 @@ async function handleQuoteTextPaste(e, i){
   const el = e.target;
   const start = el.selectionStart ?? el.value.length;
   const end = el.selectionEnd ?? el.value.length;
-  const before = el.value.slice(0,start), after = el.value.slice(end);
-  const insertedValue = before + cleaned + after;
-  el.value = insertedValue;
-  el.selectionStart = el.selectionEnd = start + cleaned.length;
+  el.value = el.value.slice(0,start) + cleaned + el.value.slice(end);
+  const pos = start + cleaned.length;
+  el.selectionStart = el.selectionEnd = pos;
   updateQuote(i, 'text', el.value);
   autoGrowQuote(el);
-
-  // 줄바꿈 정리는 바로 되지만, 단어 사이 띄어쓰기는 규칙으로 못 고치는 경우가 많아서
-  // AI한테 비동기로 맡김 - 응답 오는 동안 사용자가 이 칸을 더 손댔으면(그 사이 직접
-  // 수정 등) 덮어쓰지 않고 조용히 버림
-  try{
-    const res = await fetch('/api/fix-spacing', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ text: cleaned })
-    });
-    const data = await res.json();
-    if(data.text && el.value === insertedValue){
-      el.value = before + data.text + after;
-      updateQuote(i, 'text', el.value);
-      autoGrowQuote(el);
-    }
-  }catch(err){ /* 실패해도 조용히 무시 - 줄바꿈 정리는 이미 적용돼 있음 */ }
 }
 // 페이지 입력칸은 숫자 키패드(inputmode=numeric)로 바꿔서 빨리 칠 수 있게 했는데,
 // 숫자 키패드에는 글자가 없어서 "p.152" 처럼 p를 직접 못 침 - 커서 위치에 p를

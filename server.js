@@ -4,12 +4,9 @@ const fetch = require('node-fetch');
 const path = require('path');
 const crypto = require('crypto');
 const { Jimp } = require('jimp');
-const Anthropic = require('@anthropic-ai/sdk');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
-const anthropic = ANTHROPIC_API_KEY ? new Anthropic({ apiKey: ANTHROPIC_API_KEY }) : null;
 // 알라딘 OpenAPI가 2026-10-30부로 완전히 종료되어(errorCode 999) 대체 API로 교체함.
 // 네이버 책검색도 2026-07-31부로 신규 발급이 끊겨서(개발자센터에 '검색' 메뉴 자체가
 // 사라짐 - 쇼핑/책/전문자료 검색은 API HUB로도 이관 안 되고 그냥 종료됨) 책 검색은
@@ -286,34 +283,6 @@ app.get('/api/image-proxy', async (req, res) => {
   } catch (error) {
     console.error('이미지 프록시 오류:', error);
     res.status(500).send('이미지 프록시 오류');
-  }
-});
-
-// 인용문 붙여넣기 띄어쓰기 교정 - 사진(Live Text 등)에서 긁어온 텍스트는 줄바꿈은
-// 프런트에서 이미 정리하지만, 단어 사이 띄어쓰기 자체가 OCR 특성상 엉뚱하게 붙거나
-// 쪼개지는 경우가 있어서(규칙으로 못 고침) Claude한테 띄어쓰기만 고쳐달라고 요청함
-app.post('/api/fix-spacing', async (req, res) => {
-  const { text } = req.body || {};
-  if (!text) return res.status(400).json({ error: '텍스트가 필요합니다.' });
-
-  if (!anthropic) {
-    console.error('ANTHROPIC_API_KEY가 설정되지 않았습니다 - 띄어쓰기 교정을 건너뜁니다.');
-    return res.json({ text });
-  }
-
-  try {
-    const response = await anthropic.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 4096,
-      output_config: { effort: 'low' },
-      system: '입력된 한국어 텍스트의 띄어쓰기만 교정해서 돌려줘. 단어, 어순, 문장부호, 줄바꿈 등 그 외의 모든 내용은 절대 바꾸지 마. 설명 없이 교정된 텍스트만 출력해.',
-      messages: [{ role: 'user', content: text }],
-    });
-    const block = response.content.find(b => b.type === 'text');
-    res.json({ text: block && block.text.trim() ? block.text.trim() : text });
-  } catch (error) {
-    console.error('띄어쓰기 교정 오류:', error);
-    res.json({ text }); // 실패해도 원본 그대로 돌려줘서(이미 줄바꿈은 정리된 상태) 입력 자체는 막히지 않게 함
   }
 });
 
