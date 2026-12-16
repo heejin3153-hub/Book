@@ -1703,8 +1703,23 @@ $('tagInput').addEventListener('paste', e=>{
 });
 let diaryTimer;
 // 일기 칸이 글 길이에 맞춰 늘어나게 (스크롤 없이 전체가 보임)
-function fitDiary(){ const t=$('diary'); t.style.height='auto'; t.style.height=t.scrollHeight+2+'px'; }
-$('diary').addEventListener('input', fitDiary);
+function fitDiary(){
+  // 칸 높이를 0으로 줄였다 늘리면 화면이 순간 짧아져 스크롤이 튐 → 필요할 때만 늘리고, 스크롤 위치는 그대로 유지
+  const t=$('diary'), sh=t.closest('.sheet'), top=sh?sh.scrollTop:0, cur=t.offsetHeight, need=t.scrollHeight+2;
+  if(need>cur) t.style.height=need+'px';
+  else if(need<cur-4){ t.style.height=cur+'px'; t.style.height='auto'; t.style.height=(t.scrollHeight+2)+'px'; }
+  if(sh && Math.abs(sh.scrollTop-top)>1) sh.scrollTop=top;
+}
+// 줄이 늘어나 커서가 키보드·화면 밖으로 밀려나면 그때만 커서가 보이게 살짝 스크롤
+function keepCaretVisible(){
+  const t=$('diary'), sh=t.closest('.sheet'); if(!sh || document.activeElement!==t) return;
+  const cs=getComputedStyle(t), lh=parseFloat(cs.lineHeight)||28, pad=parseFloat(cs.paddingTop)||0;
+  const before=t.value.slice(0,t.selectionStart), lines=before.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil((l.length||1)*parseFloat(cs.fontSize)*0.62/Math.max(40,t.clientWidth-2*pad))),0);
+  const caretY=t.getBoundingClientRect().top+pad+lines*lh, r=sh.getBoundingClientRect();
+  const vv=window.visualViewport, bottom=Math.min(r.bottom, vv?vv.offsetTop+vv.height:r.bottom)-24;
+  if(caretY>bottom) sh.scrollTop+=caretY-bottom; else if(caretY<r.top+60) sh.scrollTop-=r.top+60-caretY;
+}
+$('diary').addEventListener('input', ()=>{ fitDiary(); keepCaretVisible(); });
 $('diary').addEventListener('input', ()=>{
   $('savedMark').textContent='';
   clearTimeout(diaryTimer);
