@@ -2945,6 +2945,11 @@ document.addEventListener('keydown', e=>{
   if($('daySheet').classList.contains('open') && a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest('#daySheet')){ a.blur(); return; }   // 글 쓰는 중이면 입력만 빠져나옴
   for(const id of ['textImportSheet','addSheet','toTagSheet','searchSheet','menuSheet','tagSheet','daySheet']) if($(id).classList.contains('open')) return closeSheet(id);
 });
+// 아이폰·아이패드 사파리는 빈 곳을 눌러도 입력창 포커스가 안 풀려서 ← → 가 글 커서 이동으로만 쓰임 → 빈 곳을 누르면 입력에서 빠져나오게 함
+document.addEventListener('pointerdown', e=>{
+  const a=document.activeElement;
+  if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !e.target.closest('input,textarea,select,button,a,label,.suggest')) a.blur();
+}, true);
 let tt; function hideToast(){ clearTimeout(tt); $('toast').classList.remove('show'); }
 // 화면 어디든 누르면(탭 포함) 알림 말풍선은 바로 사라짐 — 누른 버튼은 그대로 동작
 document.addEventListener('pointerdown', ()=>{ if($('toast').classList.contains('show')) hideToast(); }, true);
