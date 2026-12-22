@@ -260,7 +260,8 @@
   .qf-entry:first-child{ padding-top:0; }
   .qf-title{ font-size:15px; font-weight:800; color:var(--text); }
   .qf-meta{ font-size:11.5px; color:var(--text-muted); margin-top:2px; font-weight:600; }
-  .qf-quote{ margin-top:12px; padding-left:12px; padding-right:30px; border-left:3px solid var(--accent-soft); position:relative; }
+  .qf-quote{ margin-top:12px; padding-left:12px; padding-right:30px; border-left:3px solid var(--accent-soft); position:relative; cursor:pointer; }
+  .qf-quote:active{ background:var(--accent-soft); }
   .qf-quote-page{ font-size:11px; color:var(--text-muted); font-weight:700; margin-bottom:4px; }
   .qf-quote-text{ font-size:14px; color:var(--text); line-height:1.7; white-space:pre-line; }
   .qf-quote-thought{ font-size:12.5px; color:var(--text-muted); line-height:1.6; white-space:pre-line; margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); }
@@ -337,7 +338,8 @@
   .no-result{ font-size:12.5px; color:var(--text-muted); padding:10px 2px; }
   .error-msg{ font-size:12.5px; color:var(--danger); background:rgba(224,82,82,0.08); padding:10px; border-radius:8px; }
 
-  .quote-entry{ background:var(--bg); border:1px solid var(--border-2); border-radius:10px; padding:10px; margin-bottom:8px; }
+  .quote-entry{ background:var(--bg); border:1px solid var(--border-2); border-radius:10px; padding:10px; margin-bottom:8px; transition:background .3s, border-color .3s; }
+  .quote-entry.quote-jump-highlight{ border-color:var(--accent); background:var(--accent-soft); }
   .quote-entry input{ width:100%; border:none; background:transparent; font-size:12px; font-weight:600; color:var(--text-muted); padding:0; outline:none; }
   .quote-page-row{ display:flex; align-items:center; gap:6px; margin-bottom:6px; }
   .quote-photo-preview{ margin:8px 0; border:1px solid var(--border-2); border-radius:8px; padding:6px; background:var(--surface); }
@@ -1193,7 +1195,7 @@ function renderQuotesContainer(){
   const el = document.getElementById('quotesContainer');
   if(!el) return;
   el.innerHTML = currentQuotes.map((q,i)=>`
-    <div class="quote-entry">
+    <div class="quote-entry" id="quoteEntry${i}">
       <div class="quote-page-row">
         <input type="text" inputmode="numeric" id="quotePage${i}" placeholder="페이지 또는 챕터 (예: p.152, 3장)" value="${(q.page||'').replace(/"/g,'&quot;')}" oninput="updateQuote(${i},'page',this.value)">
         <button type="button" class="p-insert-btn" onclick="insertPageP(${i})" title="p 입력">p</button>
@@ -2414,8 +2416,8 @@ function renderQuotesFeed(){
       <div class="qf-title">${escapeHtml(b.title)}</div>
       <div class="qf-meta">${b.completedDate||b.startDate||''}${b.author?` · ${escapeHtml(cleanAuthor(b.author))}`:''}</div>
       ${b.quotes.map((q,qi)=> matchesQuote(q) ? `
-        <div class="qf-quote">
-          <button type="button" class="qf-fav-btn ${q.favorite?'on':''}" onclick="toggleQuoteFavorite(${b.id},${qi})">${q.favorite?'★':'☆'}</button>
+        <div class="qf-quote" onclick="goToQuoteInBook(${b.id},${qi})">
+          <button type="button" class="qf-fav-btn ${q.favorite?'on':''}" onclick="event.stopPropagation(); toggleQuoteFavorite(${b.id},${qi})">${q.favorite?'★':'☆'}</button>
           ${q.page?`<div class="qf-quote-page">${escapeHtml(q.page)}</div>`:''}
           <div class="qf-quote-text">${escapeHtml(q.text)}</div>
           ${q.myThought && q.myThought.trim()?`<div class="qf-quote-thought">${escapeHtml(q.myThought)}</div>`:''}
@@ -2424,6 +2426,19 @@ function renderQuotesFeed(){
     </div>
     ${i<list.length-1?'<div class="essay-divider"></div>':''}
   `).join('');
+}
+// 인용문 모아보기에서 문장을 누르면 그 책 수정 화면을 열고, 해당 문구가 있는
+// 자리로 스크롤 + 잠깐 하이라이트해서 바로 눈에 띄게 함
+function goToQuoteInBook(bookId, qIdx){
+  closeQuotesFeedModal();
+  openEditModal(bookId);
+  setTimeout(()=>{
+    const el = document.getElementById('quoteEntry'+qIdx);
+    if(!el) return;
+    el.scrollIntoView({behavior:'smooth', block:'center'});
+    el.classList.add('quote-jump-highlight');
+    setTimeout(()=> el.classList.remove('quote-jump-highlight'), 1600);
+  }, 80);
 }
 
 // 리뷰 모아보기(독서 에세이) - 완독한 책 중 리뷰를 남긴 것만 최신순으로 이어붙여서 보여줌
