@@ -1800,7 +1800,8 @@ function allTags(list){
 }
 
 /* ---------------- 책장 (책쌓기) ---------------- */
-let periodYear = 'all', periodMonth = 'all', bookListSort = 'recent';
+let periodYear = 'all', periodMonth = 'all', bookListSort = 'recent', showUnratedOnly = false;
+function toggleUnratedOnly(){ showUnratedOnly = !showUnratedOnly; renderShelf(); }
 
 function getAvailableYears(list){
   const s = new Set();
@@ -1973,6 +1974,8 @@ function renderShelf(){
   }
 
   if(filtered.length>0){
+    const unratedCount = filtered.filter(b=>!b.rating).length;
+    const listSource = showUnratedOnly ? filtered.filter(b=>!b.rating) : filtered;
     html += `<div class="booklist">
       <div class="section-h" style="margin-bottom:12px">
         <div class="h">읽은 책 목록</div>
@@ -1982,8 +1985,10 @@ function renderShelf(){
           <option value="title" ${bookListSort==='title'?'selected':''}>가나다순</option>
           <option value="rating" ${bookListSort==='rating'?'selected':''}>별점순</option>
         </select>
-      </div>`;
-    sortedBookList(filtered).forEach(book=>{
+      </div>
+      ${unratedCount>0?`<div style="margin:-4px 0 12px"><button type="button" class="qf-fav-filter ${showUnratedOnly?'on':''}" onclick="toggleUnratedOnly()">${showUnratedOnly?'★':'☆'} 별점 없는 책만 (${unratedCount})</button></div>`:''}
+      ${listSource.length===0?`<div class="empty-shelf">별점 없는 책이 없어요.</div>`:''}`;
+    sortedBookList(listSource).forEach(book=>{
       const hasQuotes = book.quotes && book.quotes.length>0;
       const quoteCount = hasQuotes ? book.quotes.length : 0;
       const thoughtCount = hasQuotes ? book.quotes.filter(q=>q.myThought && q.myThought.trim()).length : 0;
