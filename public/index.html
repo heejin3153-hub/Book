@@ -436,18 +436,12 @@
   .quote-move{ background:none; border:none; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer; padding:4px 0; }
   .quote-move:disabled{ opacity:0.3; cursor:default; }
   .quote-remove{ background:none; border:none; color:var(--danger); font-size:11px; font-weight:700; cursor:pointer; padding:4px 0; margin-left:auto; }
-  .quote-highlight-btn{ background:none; border:none; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer; padding:4px 0; }
   .quote-tail-hint{ margin-top:6px; font-size:11px; color:var(--text-muted); background:var(--bg); border-radius:6px; }
   .quote-tail-hint .tail-removed-preview{ font-style:italic; }
   .quote-tail-hint button{ background:none; border:none; color:var(--accent-dark); font-size:11px; font-weight:700; cursor:pointer; padding:0; text-decoration:underline; }
-  .quote-highlight-panel{ margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); }
-  .quote-highlight-hint{ font-size:11px; color:var(--text-muted); margin-bottom:8px; }
-  .quote-highlight-text{ font-size:14px; line-height:1.6; color:var(--text); white-space:pre-wrap; -webkit-user-select:text; user-select:text; padding:2px 0; }
-  .quote-highlight-text mark, .qf-quote-text mark{ border-radius:3px; padding:1px 0; color:#2b2b2b; }
-  .highlight-swatches{ display:none; align-items:center; gap:8px; margin-top:10px; }
-  .highlight-swatches.show{ display:flex; }
-  .hl-swatch{ width:26px; height:26px; border-radius:50%; border:1.5px solid var(--border-2); cursor:pointer; padding:0; }
-  .hl-swatch-clear{ margin-left:auto; background:none; border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:14px; padding:5px 10px; font-size:11px; font-weight:700; cursor:pointer; }
+  /* 예전 형광펜 기능으로 저장된 문구는 .qf-quote-text/.today-quote-text 안에서
+     계속 색이 보이게 유지함(과거 데이터 보존용) - 새로 칠하는 UI 자체는 제거함 */
+  .qf-quote-text mark, .today-quote-text mark{ border-radius:3px; padding:1px 0; color:#2b2b2b; }
   .quote-toggle{ background:none; border:none; color:var(--accent); font-size:11.5px; font-weight:700; cursor:pointer; padding:6px 0 0; }
   .quote-list{ margin-top:16px; padding-top:20px; border-top:1px dashed var(--border); cursor:pointer; }
   .quote-item{ position:relative; padding-left:16px; padding-top:2px; border-left:3px solid var(--accent); margin-bottom:20px; }
@@ -1431,26 +1425,10 @@ function renderQuotesContainer(){
       <div class="quote-actions">
         <button type="button" class="quote-move" onclick="moveQuote(${i},-1)" ${i===0?'disabled':''}>▲ 위로</button>
         <button type="button" class="quote-move" onclick="moveQuote(${i},1)" ${i===currentQuotes.length-1?'disabled':''}>▼ 아래로</button>
-        <button type="button" class="quote-highlight-btn" onclick="toggleHighlightMode(${i})">🖍 형광펜</button>
         <button type="button" class="quote-remove" onclick="removeQuote(${i})">이 문구 삭제</button>
-      </div>
-      <div class="quote-highlight-panel hidden" id="quoteHighlightPanel${i}">
-        <div class="quote-highlight-hint">드래그(또는 길게 눌러 선택)한 다음 색을 골라 형광펜을 칠해보세요</div>
-        <div class="quote-highlight-text" id="quoteHighlightText${i}"></div>
-        <div class="highlight-swatches" id="highlightSwatches${i}">
-          <button type="button" class="hl-swatch" style="background:#FFF59D" onclick="applyHighlightColor(${i},'#FFF59D')" title="노랑"></button>
-          <button type="button" class="hl-swatch" style="background:#A5D6A7" onclick="applyHighlightColor(${i},'#A5D6A7')" title="민트"></button>
-          <button type="button" class="hl-swatch" style="background:#90CAF9" onclick="applyHighlightColor(${i},'#90CAF9')" title="하늘"></button>
-          <button type="button" class="hl-swatch" style="background:#FFCCBC" onclick="applyHighlightColor(${i},'#FFCCBC')" title="살구"></button>
-          <button type="button" class="hl-swatch-clear" onclick="clearHighlightSelection(${i})">지우기</button>
-        </div>
       </div>
     </div>
   `).join('');
-  currentQuotes.forEach((q,i)=>{
-    const textEl = document.getElementById('quoteHighlightText'+i);
-    if(textEl) textEl.innerHTML = renderQuoteSpansHtml(q.text||'', q.spans);
-  });
   // 기존에 길게 써둔 문구를 다시 열었을 때도 처음부터 늘어난 높이로 보이게 높이를
   // 맞춰줘야 하는데, 인용문이 수백 개인 책(피클로 대량 수입한 책 등)은 전부 한 번에
   // 재면 강제 리플로우가 누적돼 모달이 몇 초씩 멈춘 것처럼 느껴짐 - 화면 근처로
@@ -1761,8 +1739,9 @@ function moveQuote(i, dir){
   [currentQuotes[i], currentQuotes[j]] = [currentQuotes[j], currentQuotes[i]];
   renderQuotesContainer();
 }
-// 구간별 형광펜(spans) - 문구 텍스트를 읽기전용 div로 보여주고 그 위에서 드래그/길게 눌러
-// 선택한 구간에 색을 칠함. spans는 {start,end,color}(문자 오프셋) 배열로 저장함
+// 예전 형광펜 기능으로 저장된 구간(spans: {start,end,color} 문자 오프셋 배열)을
+// 읽기 전용 화면(오늘의 문구/인용문 모아보기)에서 계속 색칠해서 보여주기 위한 렌더러.
+// 새로 칠하는 편집 UI는 제거했고, 이미 저장된 과거 데이터 표시만 남겨둠
 function renderQuoteSpansHtml(text, spans){
   if(!spans || spans.length===0) return escapeHtml(text);
   const sorted = [...spans].filter(s=>s && s.start>=0 && s.end>s.start && s.end<=text.length).sort((a,b)=>a.start-b.start);
@@ -1775,74 +1754,6 @@ function renderQuoteSpansHtml(text, spans){
   });
   html += escapeHtml(text.slice(pos));
   return html;
-}
-function toggleHighlightMode(i){
-  const panel = document.getElementById('quoteHighlightPanel'+i);
-  if(!panel) return;
-  const show = panel.classList.contains('hidden');
-  if(show){
-    const q = currentQuotes[i];
-    const textEl = document.getElementById('quoteHighlightText'+i);
-    if(textEl && q) textEl.innerHTML = renderQuoteSpansHtml(q.text||'', q.spans);
-    panel.classList.remove('hidden');
-  }else{
-    panel.classList.add('hidden');
-  }
-}
-// 선택 영역의 시작 노드가 container 안의 몇 번째 글자인지 계산(텍스트 노드를 순서대로 걸으며 누적)
-function textOffsetWithinContainer(container, node, offset){
-  let total = 0;
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
-  let n;
-  while((n = walker.nextNode())){
-    if(n === node) return total + offset;
-    total += n.textContent.length;
-  }
-  return total;
-}
-let pendingHighlightSelection = {};
-// 모바일 사파리는 선택 영역을 손잡이로 드래그해서 조정할 때 그 컨테이너에 mouseup/touchend가
-// 안 잡히는 경우가 많아서, 선택이 바뀔 때마다 전역으로 울리는 selectionchange를 대신 사용함
-document.addEventListener('selectionchange', ()=>{
-  const sel = window.getSelection();
-  if(!sel || sel.rangeCount===0 || sel.isCollapsed) return;
-  const range = sel.getRangeAt(0);
-  const container = range.commonAncestorContainer.nodeType===1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
-  const hlEl = container && container.closest ? container.closest('.quote-highlight-text') : null;
-  if(!hlEl) return;
-  const i = Number(hlEl.id.replace('quoteHighlightText',''));
-  const start = textOffsetWithinContainer(hlEl, range.startContainer, range.startOffset);
-  const end = textOffsetWithinContainer(hlEl, range.endContainer, range.endOffset);
-  if(start===end) return;
-  pendingHighlightSelection[i] = { start: Math.min(start,end), end: Math.max(start,end) };
-  const sw = document.getElementById('highlightSwatches'+i);
-  if(sw) sw.classList.add('show');
-});
-function applyHighlightColor(i, color){
-  const sel = pendingHighlightSelection[i];
-  const q = currentQuotes[i];
-  if(!sel || !q) return;
-  const spans = (q.spans||[]).filter(s=> s.end<=sel.start || s.start>=sel.end);
-  spans.push({ start: sel.start, end: sel.end, color });
-  q.spans = spans.sort((a,b)=>a.start-b.start);
-  delete pendingHighlightSelection[i];
-  refreshHighlightView(i);
-}
-function clearHighlightSelection(i){
-  const sel = pendingHighlightSelection[i];
-  const q = currentQuotes[i];
-  if(!sel || !q){ delete pendingHighlightSelection[i]; const sw=document.getElementById('highlightSwatches'+i); if(sw) sw.classList.remove('show'); return; }
-  q.spans = (q.spans||[]).filter(s=> s.end<=sel.start || s.start>=sel.end);
-  delete pendingHighlightSelection[i];
-  refreshHighlightView(i);
-}
-function refreshHighlightView(i){
-  const q = currentQuotes[i];
-  const textEl = document.getElementById('quoteHighlightText'+i);
-  if(textEl && q) textEl.innerHTML = renderQuoteSpansHtml(q.text||'', q.spans);
-  const sw = document.getElementById('highlightSwatches'+i);
-  if(sw) sw.classList.remove('show');
-  window.getSelection().removeAllRanges();
 }
 // 페이지 입력칸은 자유 텍스트("p.152", "3장" 등)라 숫자만 뽑아서 정렬함 - 숫자가
 // 없으면 맨 뒤로 보내고, 값이 같으면 원래 순서를 유지함(정렬 안정성)
@@ -1956,7 +1867,7 @@ function openAddModal(defaultStatus){
   editingId=null; selectedCover=null; selectedDepthMm=null; selectedSpineMm=null; currentRating=0;
   selectedAuthor=''; selectedAladinItemId=null; selectedExtraInfo=null;
   currentQuotes=[]; quotePhotoPreview=null; renderQuotePhotoPreview();
-  quotePasteRevert={}; pendingHighlightSelection={};
+  quotePasteRevert={};
   currentPausedPeriods=[];
   startDateManuallyEdited=false;
   document.getElementById('modalTitle').textContent='책 기록하기';
@@ -2002,7 +1913,7 @@ function openEditModal(id){
   currentRating=book.rating||0;
   selectedAuthor=book.author||''; selectedAladinItemId=book.aladinItemId||null; selectedExtraInfo=null;
   currentQuotes=(book.quotes||[]).map(q=>({...q}));
-  quotePasteRevert={}; pendingHighlightSelection={};
+  quotePasteRevert={};
   quotePhotoPreview=null; renderQuotePhotoPreview();
   // 예전에 멈춘 날짜 하나만 저장하던 방식(pausedDate)으로 남아있는 책이 있으면
   // 열린 멈춤 구간 하나로 변환해서 새 방식(pausedPeriods)으로 옮겨줌
