@@ -462,6 +462,7 @@
       <div class="field" id="startDateField"><label>읽기 시작한 날짜</label><input id="startDateInput" type="date"></div>
       <div class="field" id="dateField"><label>완독 날짜</label><input id="dateInput" type="date"></div>
     </div>
+    <div class="field hidden" id="pausedDateField"><label>멈춘 날짜</label><input id="pausedDateInput" type="date"></div>
     <div class="field" id="ratingField"><label>별점 <span id="ratingLabel" style="text-transform:none;color:var(--text);font-weight:600"></span></label>
       <div class="star-picker" id="starPicker" onclick="pickStar(event)">
         <span class="bg">★★★★★</span><span class="fg" id="starFg">★★★★★</span>
@@ -1301,6 +1302,7 @@ function setStatus(s){
   const showQuotes = (s==='completed' || s==='reading' || s==='paused') ? '' : 'none';
   document.getElementById('startDateField').style.display = showStart;
   document.getElementById('dateField').style.display = showDate;
+  document.getElementById('pausedDateField').classList.toggle('hidden', s!=='paused');
   document.getElementById('ratingField').style.display = showRatingReview;
   document.getElementById('reviewField').style.display = showRatingReview;
   document.getElementById('quotesField').style.display = showQuotes;
@@ -1321,6 +1323,12 @@ function setStatus(s){
     if(!dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
     autoFillStartDate();
   }
+  // 멈춤으로 바꿨는데 멈춘 날짜가 비어있으면 일단 오늘로 채워둠 - 실제로 며칠 전에
+  // 멈췄다면 이 칸에서 날짜를 고쳐서 캘린더에 그 날짜까지만 "읽은 날"로 표시되게 함
+  if(s==='paused'){
+    const pdEl = document.getElementById('pausedDateInput');
+    if(!pdEl.value) pdEl.value = new Date().toISOString().split('T')[0];
+  }
 }
 
 /* ---------------- 모달 열기/닫기 ---------------- */
@@ -1330,6 +1338,7 @@ function resetModalFields(){
   document.getElementById('tagsInput').value='';
   document.getElementById('startDateInput').value='';
   document.getElementById('dateInput').value='';
+  document.getElementById('pausedDateInput').value='';
   document.getElementById('reviewInput').value='';
   document.getElementById('wishCommentInput').value='';
   document.getElementById('searchResults').innerHTML='';
@@ -1396,6 +1405,7 @@ function openEditModal(id){
   document.getElementById('tagsInput').value=(book.tags||[]).join(', ');
   document.getElementById('startDateInput').value=book.startDate||'';
   document.getElementById('dateInput').value=book.completedDate||'';
+  document.getElementById('pausedDateInput').value=book.pausedDate||'';
   document.getElementById('reviewInput').value=book.review||'';
   document.getElementById('wishCommentInput').value=book.wishComment||'';
   syncDateBounds();
@@ -1612,6 +1622,7 @@ async function saveBook(){
   const tags = document.getElementById('tagsInput').value.split(',').map(t=>t.trim()).filter(Boolean);
   const startDate = document.getElementById('startDateInput').value || null;
   const completedDate = document.getElementById('dateInput').value || null;
+  const pausedDate = document.getElementById('pausedDateInput').value || null;
   const review = document.getElementById('reviewInput').value.trim();
   const wishComment = document.getElementById('wishCommentInput').value.trim();
   // 문구 앞에 일부러 넣은 공백(들여쓰기 등)이 저장할 때 사라지지 않도록 text는 trim하지
@@ -1621,6 +1632,10 @@ async function saveBook(){
   if(currentStatus==='completed' && !completedDate){ alert('완독 날짜를 입력해주세요!'); return; }
   if(currentStatus==='completed' && startDate && completedDate && new Date(startDate) > new Date(completedDate)){
     alert('읽기 시작한 날짜가 완독 날짜보다 늦을 수 없어요. 날짜를 확인해주세요.');
+    return;
+  }
+  if(currentStatus==='paused' && startDate && pausedDate && new Date(startDate) > new Date(pausedDate)){
+    alert('읽기 시작한 날짜가 멈춘 날짜보다 늦을 수 없어요. 날짜를 확인해주세요.');
     return;
   }
 
@@ -1637,6 +1652,7 @@ async function saveBook(){
       title, pages, tags, status: currentStatus,
       startDate: currentStatus==='wishlist' ? null : startDate,
       completedDate: currentStatus==='completed' ? completedDate : null,
+      pausedDate: currentStatus==='paused' ? pausedDate : null,
       rating: currentStatus==='completed' ? currentRating : 0,
       review: currentStatus==='completed' ? review : '',
       wishComment: currentStatus==='wishlist' ? wishComment : (books.find(b=>b.id===editingId)?.wishComment || ''),
@@ -1690,16 +1706,6 @@ async function markWishStart(id){
   render();
 }
 
-// 읽는 중 책을 멈춤 상태로 - 시작일은 그대로 두되, 상태만 바꿔서 캘린더의
-// "읽는 중" 기간 표시(오늘까지 매일 표시)에서는 빠지게 함
-async function pauseReading(id){
-  const book = books.find(b=>b.id===id);
-  if(!book) return;
-  book.status='paused';
-  saveBooksRaw();
-  await saveBookToCloud(book);
-  render();
-}
 async function resumeReading(id){
   const book = books.find(b=>b.id===id);
   if(!book) return;
@@ -1818,7 +1824,7 @@ function renderShelf(){
           <div class="rt" onclick="openEditModal(${book.id})">${book.title}</div>
           <div class="rd">${book.startDate?`${book.startDate}부터`:''} ${book.pages?`· ${book.pages}p`:''}</div>
         </div>
-        <button class="pause-btn" onclick="pauseReading(${book.id})" title="읽기 중단">⏸</button>
+        <button class="pause-btn" onclick="openEditModal(${book.id}); setStatus('paused');" title="읽기 중단">⏸</button>
         <button class="done-btn" onclick="openEditModal(${book.id});finishReading();">완독</button>
       </div>`;
     });
@@ -2003,6 +2009,7 @@ function getBookRange(book){
   let end;
   if(book.status==='completed') end = book.completedDate || book.startDate;
   else if(book.status==='reading') end = toLocalDateStr(new Date()); // 진행중이면 오늘까지
+  else if(book.status==='paused') end = book.pausedDate || book.startDate; // 멈춘 날짜까지만
   else return null;
   if(end < start) end = start;
   return { start, end };
@@ -2015,9 +2022,10 @@ function renderCalendar(){
   const endDate=new Date(lastDay); endDate.setDate(endDate.getDate()+(6-lastDay.getDay()));
   const monthStartStr = toLocalDateStr(firstDay), monthEndStr = toLocalDateStr(lastDay);
 
-  // 완독/읽는 중인 책들의 "읽은 기간"을 날짜별로 펼쳐서 매핑 (시작일~완독일 전부 표시)
+  // 완독/읽는 중/멈춤인 책들의 "읽은 기간"을 날짜별로 펼쳐서 매핑
+  // (멈춤은 getBookRange가 멈춘 날짜까지만 끊어주므로, 멈추기 전까지는 표시됨)
   const byDate = {};
-  books.filter(b=> b.status==='completed' || b.status==='reading').forEach(b=>{
+  books.filter(b=> b.status==='completed' || b.status==='reading' || b.status==='paused').forEach(b=>{
     const range = getBookRange(b);
     if(!range) return;
     if(range.end < monthStartStr || range.start > monthEndStr) return; // 이 달과 겹치지 않으면 스킵
@@ -2705,7 +2713,7 @@ async function generateCalShareImage(){
   if(calShareScope==='completed'){
     completedThisMonth.forEach(b=> (byDate[b.completedDate]=byDate[b.completedDate]||[]).push(b));
   }else{
-    books.filter(b=> b.status==='completed' || b.status==='reading').forEach(b=>{
+    books.filter(b=> b.status==='completed' || b.status==='reading' || b.status==='paused').forEach(b=>{
       const range = getBookRange(b);
       if(!range) return;
       if(range.end < monthStartStr || range.start > monthEndStr) return;
