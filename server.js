@@ -75,11 +75,32 @@ app.get('/api/search', async (req, res) => {
   }
 });
 
-// 책 상세 정보(주로 페이지 수) 조회 API - Google Books API, ISBN으로 조회
+// 예스24 상세조회(detail=Y)로 페이지 수를 가져옴 - 책등 사진 조회에 쓰던 것과 같은 키.
+// itemList에 detail=Y를 줘도 되지만 itemDetail이 ISBN 단건 조회용으로 더 정확함.
+// 응답 包装이 {success,message,data,errorCode} 안에 다시 {meta,data}로 감싸져 있어서
+// (목록은 data.data.items, 단건은 data.data로 추정 - 공식 문서가 100% 명확친 않아
+// 방어적으로 두 경로 다 확인함) 실패해도 null만 반환하고 조용히 구글북스로 넘어감
+async function fetchYes24Pages(isbn) {
+  if (!YES24_API_KEY) return null;
+  try {
+    const url = `https://apis.yes24.com/v1/goods/itemDetail?searchType=ISBN13&query=${encodeURIComponent(isbn)}&detail=Y`;
+    const r = await fetch(url, { headers: { 'X-Api-Key': YES24_API_KEY } });
+    const json = await r.json();
+    if (!json || json.success === false) return null;
+    const item = (json.data && json.data.data) || json.data || null;
+    if (!item) return null;
+    const pages = Number(item.pages);
+    if (!(pages > 0)) return null;
+    return { pages, publisher: item.publisher || '' };
+  } catch (error) {
+    console.error('예스24 상세조회 오류:', error.message);
+    return null;
+  }
+}
+
+// 책 상세 정보(주로 페이지 수) 조회 API - 예스24(detail=Y)를 먼저 시도하고, 페이지 수를
+// 못 찾으면 Google Books API로 ISBN 조회해서 보완함
 // :itemId 자리에는 /api/search가 돌려준 isbn13이 들어옴(예전 알라딘 itemId와 이름만 같음)
-// 키 없이 호출하면 일일 할당량이 0이라 전부 429로 막힘(책이 있고 없고와 무관하게 전멸)
-// - GOOGLE_BOOKS_API_KEY 필수. 또한 서버가 있는 지역을 구글이 특정 못 하면
-// "Cannot determine user location" 403이 나서 country=KR을 같이 넘겨줌
 app.get('/api/detail/:itemId', async (req, res) => {
   const isbn = req.params.itemId;
 
@@ -89,8 +110,16 @@ app.get('/api/detail/:itemId', async (req, res) => {
     subTitle: '', originalTitle: '', fullDescription: '', story: '', phraseList: []
   };
 
+  const yes24 = await fetchYes24Pages(isbn);
+  if (yes24) {
+    return res.json({ ...empty, pages: yes24.pages, publisher: yes24.publisher || '' });
+  }
+
+  // 구글북스 키 없이 호출하면 일일 할당량이 0이라 전부 429로 막힘(책이 있고 없고와
+  // 무관하게 전멸) - GOOGLE_BOOKS_API_KEY 필수. 또한 서버가 있는 지역을 구글이
+  // 특정 못 하면 "Cannot determine user location" 403이 나서 country=KR을 같이 넘겨줌
   if (!GOOGLE_BOOKS_API_KEY) {
-    console.error('GOOGLE_BOOKS_API_KEY가 설정되지 않았습니다 - 페이지 수 조회가 항상 실패합니다.');
+    console.error('GOOGLE_BOOKS_API_KEY가 설정되지 않았습니다 - 예스24에 없으면 페이지 수 조회가 실패합니다.');
     return res.json(empty);
   }
 
