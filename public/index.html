@@ -80,8 +80,12 @@
 
   /* 왼쪽 슬라이드 사이드 메뉴 */
   .drawer-backdrop{ position:fixed; inset:0; background:rgba(24,24,27,0.4); z-index:90; }
-  .side-drawer{ position:fixed; top:0; bottom:0; left:0; width:min(84vw, 320px); background:var(--surface); z-index:91; display:flex; flex-direction:column; box-shadow:2px 0 24px rgba(0,0,0,0.15); transform:translateX(-100%); transition:transform 0.26s cubic-bezier(.2,.8,.2,1); padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .side-drawer{ position:fixed; top:0; bottom:0; left:0; width:min(84vw, 320px); background:var(--surface); z-index:91; display:flex; flex-direction:column; box-shadow:2px 0 24px rgba(0,0,0,0.15); transform:translateX(-100%); transition:transform 0.26s cubic-bezier(.2,.8,.2,1); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .side-drawer.open{ transform:translateX(0); }
+  /* 노치 안전영역을 position:fixed 요소의 padding으로만 두면 iOS Safari가 그
+     부분을 자기 배경(backdrop의 반투명 회색)이 비치게 그리는 경우가 있어서,
+     실제 내용물처럼 별도 div로 분리해서 같은 surface 색을 명시적으로 칠함 */
+  .drawer-safe-top{ flex-shrink:0; height:env(safe-area-inset-top, 0px); background:var(--surface); }
   .drawer-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:22px 18px 16px; }
   .drawer-section{ padding:6px 12px; }
   .drawer-group-label{ font-size:11px; letter-spacing:0.03em; text-transform:uppercase; color:var(--text-muted); font-weight:700; padding:10px 10px 4px; }
@@ -493,6 +497,7 @@
 <!-- 왼쪽 슬라이드 사이드 메뉴 -->
 <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="closeDrawer()"></div>
 <div id="sideDrawer" class="side-drawer hidden">
+  <div class="drawer-safe-top"></div>
   <div class="drawer-top">
     <div>
       <h1 class="title" id="appTitle">독서기록</h1>
