@@ -79,22 +79,24 @@ app.get('/api/search', async (req, res) => {
 // itemList에 detail=Y를 줘도 되지만 itemDetail이 ISBN 단건 조회용으로 더 정확함.
 // 응답 包装이 {success,message,data,errorCode} 안에 다시 {meta,data}로 감싸져 있어서
 // (목록은 data.data.items, 단건은 data.data로 추정 - 공식 문서가 100% 명확친 않아
-// 방어적으로 두 경로 다 확인함) 실패해도 null만 반환하고 조용히 구글북스로 넘어감
+// 방어적으로 두 경로 다 확인함) 실패해도 null만 반환하고 조용히 구글북스로 넘어감.
+// pages와 함께 실패 사유(reason)·원본 응답(raw)도 돌려줘서, 실패했을 때 어느
+// 단계에서 왜 막혔는지(키 없음/API 오류/필드 없음/페이지 수 없음) 구분할 수 있게 함
 async function fetchYes24Pages(isbn) {
-  if (!YES24_API_KEY) return null;
+  if (!YES24_API_KEY) return { pages: null, reason: 'NO_API_KEY', raw: null };
   try {
     const url = `https://apis.yes24.com/v1/goods/itemDetail?searchType=ISBN13&query=${encodeURIComponent(isbn)}&detail=Y`;
     const r = await fetch(url, { headers: { 'X-Api-Key': YES24_API_KEY } });
     const json = await r.json();
-    if (!json || json.success === false) return null;
+    if (!json || json.success === false) return { pages: null, reason: 'API_NOT_SUCCESS', raw: json };
     const item = (json.data && json.data.data) || json.data || null;
-    if (!item) return null;
+    if (!item) return { pages: null, reason: 'NO_ITEM_IN_RESPONSE', raw: json };
     const pages = Number(item.pages);
-    if (!(pages > 0)) return null;
-    return { pages, publisher: item.publisher || '' };
+    if (!(pages > 0)) return { pages: null, reason: 'NO_PAGES_FIELD', raw: json };
+    return { pages, publisher: item.publisher || '', reason: null, raw: json };
   } catch (error) {
     console.error('예스24 상세조회 오류:', error.message);
-    return null;
+    return { pages: null, reason: 'FETCH_ERROR: ' + error.message, raw: null };
   }
 }
 
@@ -103,6 +105,9 @@ async function fetchYes24Pages(isbn) {
 // :itemId 자리에는 /api/search가 돌려준 isbn13이 들어옴(예전 알라딘 itemId와 이름만 같음)
 app.get('/api/detail/:itemId', async (req, res) => {
   const isbn = req.params.itemId;
+  // ?debug=1 을 붙이면 예스24/구글북스가 왜 실패했는지(원본 응답 포함) 같이 돌려줌 -
+  // 브라우저에서 /api/detail/{isbn}?debug=1 로 직접 열어서 확인하는 용도(임시 진단용)
+  const debug = req.query.debug === '1';
 
   const empty = {
     pages: 0, cover: '', isbn, publisher: '', categoryName: '',
@@ -111,8 +116,9 @@ app.get('/api/detail/:itemId', async (req, res) => {
   };
 
   const yes24 = await fetchYes24Pages(isbn);
-  if (yes24) {
-    return res.json({ ...empty, pages: yes24.pages, publisher: yes24.publisher || '' });
+  if (yes24.pages) {
+    const result = { ...empty, pages: yes24.pages, publisher: yes24.publisher || '' };
+    return res.json(debug ? { ...result, _debug: { yes24 } } : result);
   }
 
   // 구글북스 키 없이 호출하면 일일 할당량이 0이라 전부 429로 막힘(책이 있고 없고와
@@ -120,7 +126,7 @@ app.get('/api/detail/:itemId', async (req, res) => {
   // 특정 못 하면 "Cannot determine user location" 403이 나서 country=KR을 같이 넘겨줌
   if (!GOOGLE_BOOKS_API_KEY) {
     console.error('GOOGLE_BOOKS_API_KEY가 설정되지 않았습니다 - 예스24에 없으면 페이지 수 조회가 실패합니다.');
-    return res.json(empty);
+    return res.json(debug ? { ...empty, _debug: { yes24, googleBooks: 'NO_API_KEY' } } : empty);
   }
 
   try {
@@ -131,19 +137,19 @@ app.get('/api/detail/:itemId', async (req, res) => {
 
     if (data.error) {
       console.error('구글북스 API 오류:', data.error.code, data.error.message);
-      return res.json(empty);
+      return res.json(debug ? { ...empty, _debug: { yes24, googleBooks: data } } : empty);
     }
 
     const item = (data.items || [])[0];
 
     if (!item) {
       // 못 찾아도 치명적이진 않음 - 검색 결과에서 가져온 기본 정보로 책을 추가할 순 있어서 빈 값으로 응답
-      return res.json(empty);
+      return res.json(debug ? { ...empty, _debug: { yes24, googleBooks: data } } : empty);
     }
 
     const info = item.volumeInfo || {};
 
-    res.json({
+    const result = {
       ...empty,
       title: info.title || '',
       author: (info.authors || []).join(', '),
@@ -155,10 +161,11 @@ app.get('/api/detail/:itemId', async (req, res) => {
       publisher: info.publisher || '',
       // Google Books는 실측 책 두께(mm)·카테고리·부제/원제/줄거리/책속에서를 제공하지 않음
       fullDescription: info.description || ''
-    });
+    };
+    res.json(debug ? { ...result, _debug: { yes24, googleBooks: { pageCount: info.pageCount } } } : result);
   } catch (error) {
     console.error('상세 조회 오류:', error);
-    res.json(empty);
+    res.json(debug ? { ...empty, _debug: { yes24, googleBooksError: error.message } } : empty);
   }
 });
 
