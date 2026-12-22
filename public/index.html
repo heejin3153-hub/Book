@@ -667,7 +667,7 @@
       <summary>📷 사진에서 문장 가져오기 (선택)</summary>
       <div class="settings-hint">Gemini API 키를 넣어두면, 사진 속 문장을 자동으로 추출하고 OCR 오타·띄어쓰기까지 고쳐서 가져올 수 있어요. 키는 이 브라우저에만 저장되고 서버로는 전송되지 않아요. 키가 없으면 지금처럼 사진 미리보기 + 직접 붙여넣기로 동작해요.</div>
       <div class="field"><label>Gemini API 키</label><input id="geminiKeyInput" type="password" placeholder="AI Studio에서 발급받은 키" autocomplete="off"></div>
-      <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-2.5-flash"></div>
+      <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-3.5-flash-lite"></div>
       <div class="btn-row">
         <button class="btn-delete" onclick="clearGeminiKey()">키 지우기</button>
         <button class="btn-add" onclick="saveGeminiSettings()">저장하기</button>
@@ -1481,7 +1481,15 @@ function updateQuote(i, field, val){ if(currentQuotes[i]) currentQuotes[i][field
 // Gemini API 키/모델명은 이 브라우저의 localStorage에만 저장함(서버·git 어디로도 전송 안 됨).
 // 키가 없으면 extractQuotesFromPhoto()를 아예 노출하지 않고 기존 미리보기+직접 붙여넣기로만 동작함
 function getGeminiApiKey(){ try{ return (localStorage.getItem('gemini_api_key')||'').trim(); }catch(e){ return ''; } }
-function getGeminiModel(){ try{ return (localStorage.getItem('gemini_model')||'').trim() || 'gemini-2.5-flash'; }catch(e){ return 'gemini-2.5-flash'; } }
+function getGeminiModel(){
+  try{
+    const saved = (localStorage.getItem('gemini_model')||'').trim();
+    // gemini-2.5-flash는 구글이 신규 사용자 대상으로 서비스 종료함(API 404) -
+    // 예전에 기본값으로 저장해둔 사용자도 자동으로 새 기본 모델을 쓰게 함
+    if(!saved || saved === 'gemini-2.5-flash') return 'gemini-3.5-flash-lite';
+    return saved;
+  }catch(e){ return 'gemini-3.5-flash-lite'; }
+}
 function loadGeminiSettingsIntoForm(){
   const keyEl = document.getElementById('geminiKeyInput');
   const modelEl = document.getElementById('geminiModelInput');
@@ -1490,7 +1498,7 @@ function loadGeminiSettingsIntoForm(){
 }
 function saveGeminiSettings(){
   const key = document.getElementById('geminiKeyInput').value.trim();
-  const model = document.getElementById('geminiModelInput').value.trim() || 'gemini-2.5-flash';
+  const model = document.getElementById('geminiModelInput').value.trim() || 'gemini-3.5-flash-lite';
   try{
     if(key) localStorage.setItem('gemini_api_key', key); else localStorage.removeItem('gemini_api_key');
     localStorage.setItem('gemini_model', model);
