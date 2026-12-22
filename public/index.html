@@ -62,6 +62,9 @@
      노치 위쪽이 본문과 다른 색(더 밝게)으로 번쩍였음 - body와 같은 색으로 맞춤 */
   html{ background:var(--bg); }
   html,body{margin:0;padding:0;}
+  /* 모달/드로어가 열려있는 동안 배경 스크롤만 막음 - body를 position:fixed로
+     바꾸는 예전 방식은 iOS Safari가 상태바 쪽 배경색 추적을 놓치는 원인이었음 */
+  html.scroll-locked, body.scroll-locked{ overflow:hidden; overscroll-behavior:none; }
   /* env(safe-area-inset-*)는 커스텀 프로퍼티(var())를 거쳐서 쓰면 iOS WebKit에서
      SPA 화면 전환 등으로 재계산될 때 값이 꼬이는 경우가 있어(탭 이동 후 상단
      여백이 과하게 커지는 버그로 실제 확인됨) - calc() 안에 직접 적어서 우회함 */
@@ -83,9 +86,9 @@
      컴포지팅을 혼동시키는 문제를 피하려고). 백드롭/드로어 둘 다 열고 닫을 때
      display:none 토글 대신 opacity/visibility 트랜지션으로 처리해서, 닫힘
      애니메이션이 끝난 뒤에만 visibility:hidden이 걸리게 함(그림자·노치 잔상 방지) */
-  .drawer-backdrop{ position:fixed; top:0; left:0; right:0; bottom:0; height:100dvh; background:rgba(0,0,0,0.32); z-index:90; display:flex; align-items:stretch; justify-content:flex-start; opacity:0; visibility:hidden; transition:opacity 0.26s ease, visibility 0s linear 0.26s; }
+  .drawer-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,0.32); z-index:90; display:flex; align-items:stretch; justify-content:flex-start; opacity:0; visibility:hidden; transition:opacity 0.26s ease, visibility 0s linear 0.26s; touch-action:none; overscroll-behavior:contain; }
   .drawer-backdrop.open{ opacity:1; visibility:visible; transition:opacity 0.26s ease, visibility 0s linear 0s; }
-  .side-drawer{ position:relative; width:min(84vw, 320px); flex-shrink:0; background:var(--surface); display:flex; flex-direction:column; box-shadow:none; transform:translateX(-105%); will-change:transform; visibility:hidden; transition:transform 0.26s cubic-bezier(0.22,1,0.36,1), box-shadow 0.26s ease, visibility 0s linear 0.26s; padding-top:calc(16px + env(safe-area-inset-top, 0px)); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .side-drawer{ position:relative; width:min(84vw, 320px); flex-shrink:0; background:var(--surface); display:flex; flex-direction:column; box-shadow:none; transform:translateX(-105%); will-change:transform; visibility:hidden; transition:transform 0.26s cubic-bezier(0.22,1,0.36,1), box-shadow 0.26s ease, visibility 0s linear 0.26s; padding-top:calc(16px + env(safe-area-inset-top, 0px)); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   .side-drawer.open{ transform:translateX(0); box-shadow:2px 0 24px rgba(0,0,0,0.15); visibility:visible; transition:transform 0.26s cubic-bezier(0.22,1,0.36,1), box-shadow 0.26s ease, visibility 0s linear 0s; }
   .drawer-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:6px 18px 16px; }
   .drawer-section{ padding:6px 12px; }
@@ -796,35 +799,23 @@ let selectedSpineImage = null, spineImageLoaded = false;
 let currentRating = 0, currentStatus = 'completed', editingId = null;
 
 // 팝업이 열려있는 동안 배경(body) 스크롤을 막고, 팝업 안에서만 스크롤되게 함
-let lockedScrollY = 0, modalLockCount = 0;
+let modalLockCount = 0;
 function lockBodyScroll(){
   if(modalLockCount===0){
-    lockedScrollY = window.scrollY;
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${lockedScrollY}px`;
-    document.body.style.left = '0';
-    document.body.style.right = '0';
-    document.body.style.width = '100%';
+    // body를 position:fixed로 바꾸는 방식은 iOS Safari가 상태바(다이내믹
+    // 아일랜드) 쪽 배경색 추적을 놓쳐서 회색으로 눌어붙는 직접 원인이었음 -
+    // overflow:hidden + overscroll-behavior:none 토글로 교체. 이 방식은
+    // scrollY를 건드리지 않아서 따로 저장/복구할 필요도 없음
+    document.documentElement.classList.add('scroll-locked');
+    document.body.classList.add('scroll-locked');
   }
   modalLockCount++;
 }
 function unlockBodyScroll(){
   modalLockCount = Math.max(0, modalLockCount-1);
   if(modalLockCount===0){
-    document.body.style.position = '';
-    document.body.style.top = '';
-    document.body.style.left = '';
-    document.body.style.right = '';
-    document.body.style.width = '';
-    window.scrollTo(0, lockedScrollY);
-    // iOS Safari가 body가 position:fixed였던 동안 자기 UI(상태바 쪽 배경색)
-    // 추적을 놓쳐서, 풀어준 뒤에도 노치 영역이 회색으로 눌어붙은 채 안 돌아오는
-    // 경우가 있음(새로고침 전까지 지속) - 스크롤을 아주 살짝 흔들어서 다시
-    // 추적하게 만듦
-    requestAnimationFrame(()=>{
-      window.scrollTo(0, lockedScrollY+1);
-      requestAnimationFrame(()=>{ window.scrollTo(0, lockedScrollY); });
-    });
+    document.documentElement.classList.remove('scroll-locked');
+    document.body.classList.remove('scroll-locked');
   }
 }
 let currentQuotes = [];
