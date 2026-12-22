@@ -73,6 +73,10 @@
   .icon-btn:active{ background:var(--accent-soft); color:var(--accent-dark); }
 
   /* 읽는 중 */
+  .today-quote-card{ background:linear-gradient(135deg, var(--accent-soft), var(--bg)); border:1px solid var(--border-2); border-radius:14px; padding:16px; margin-bottom:22px; cursor:pointer; }
+  .today-quote-label{ font-size:11.5px; font-weight:700; color:var(--accent-dark); margin-bottom:8px; }
+  .today-quote-text{ font-size:15px; line-height:1.6; color:var(--text); font-weight:500; }
+  .today-quote-source{ font-size:12px; color:var(--text-muted); margin-top:10px; }
   .reading-list{ margin-bottom:22px; }
   .reading-card{ display:flex; gap:10px; align-items:center; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px; }
   .reading-card .cov{ width:38px; height:54px; border-radius:5px; object-fit:cover; background:var(--border-2); flex-shrink:0; }
@@ -2085,6 +2089,38 @@ function renderBookcaseHtml(sorted){
   return html;
 }
 
+// 오늘의 내 문장 - 저장된 인용문 중 오늘 날짜를 시드로 하나를 뽑아 보여줌(같은 날엔 항상
+// 같은 문장, 다음 날이 되면 바뀜). 기존 데이터를 전혀 건드리지 않는 순수 읽기전용 기능
+function getAllQuotesFlat(){
+  const result = [];
+  books.forEach(b=>{
+    if(!(b.status==='completed' || b.status==='reading' || b.status==='paused')) return;
+    (b.quotes||[]).forEach((q,qi)=>{ if(q.text && q.text.trim()) result.push({ book:b, q, qi }); });
+  });
+  return result;
+}
+function dailySeedFromString(str){
+  let hash = 0;
+  for(let i=0;i<str.length;i++) hash = (hash*31 + str.charCodeAt(i)) >>> 0;
+  return hash;
+}
+function getTodaysQuote(){
+  const all = getAllQuotesFlat();
+  if(all.length===0) return null;
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+  return all[dailySeedFromString(todayStr) % all.length];
+}
+function renderTodaysQuoteHtml(){
+  const picked = getTodaysQuote();
+  if(!picked) return '';
+  const { book, q, qi } = picked;
+  return `<div class="today-quote-card" onclick="goToQuoteInBook(${book.id},${qi})">
+    <div class="today-quote-label">✨ 오늘의 내 문장</div>
+    <div class="today-quote-text">${renderQuoteSpansHtml(q.text, q.spans)}</div>
+    <div class="today-quote-source">${escapeHtml(book.title)}${book.author?` · ${escapeHtml(cleanAuthor(book.author))}`:''}</div>
+  </div>`;
+}
 function renderShelf(){
   const completed = books.filter(b=>b.status==='completed');
   const reading = books.filter(b=>b.status==='reading');
@@ -2099,6 +2135,8 @@ function renderShelf(){
   const availableYears = getAvailableYears(completed);
 
   let html = '';
+
+  html += renderTodaysQuoteHtml();
 
   if(reading.length>0){
     html += `<div class="reading-list"><div class="section-h"><div class="h">읽는 중</div></div>`;
