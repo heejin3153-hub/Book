@@ -492,7 +492,7 @@
 
 <!-- 왼쪽 슬라이드 사이드 메뉴 -->
 <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="closeDrawer()"></div>
-<div id="sideDrawer" class="side-drawer">
+<div id="sideDrawer" class="side-drawer hidden">
   <div class="drawer-top">
     <div>
       <h1 class="title" id="appTitle">독서기록</h1>
@@ -1008,19 +1008,32 @@ function renderDrawerActiveState(){
   });
 }
 function drawerEscHandler(e){ if(e.key==='Escape') closeDrawer(); }
+let drawerHideTimer = null;
 function openDrawer(){
   renderDrawerActiveState();
-  document.getElementById('sideDrawer').classList.add('open');
+  clearTimeout(drawerHideTimer);
+  const drawer = document.getElementById('sideDrawer');
+  // 닫힌 동안에도 position:fixed + env(safe-area-inset-top) 패딩을 가진 채로
+  // 화면 밖에 계속 떠 있으면(transform만으로 숨김) iOS Safari가 노치 영역
+  // 컴포지팅을 혼동해서 회색이 눌어붙는 문제가 있었음 - 열 때는 hidden부터
+  // 떼어내고 리플로우를 강제한 다음에 슬라이드 트랜지션(open)을 걸어줌
+  drawer.classList.remove('hidden');
+  void drawer.offsetWidth;
+  drawer.classList.add('open');
   document.getElementById('drawerBackdrop').classList.remove('hidden');
   lockBodyScroll();
   document.addEventListener('keydown', drawerEscHandler);
 }
 function closeDrawer(){
-  document.getElementById('sideDrawer').classList.remove('open');
+  const drawer = document.getElementById('sideDrawer');
+  drawer.classList.remove('open');
   document.getElementById('drawerBackdrop').classList.add('hidden');
   unlockBodyScroll();
   document.removeEventListener('keydown', drawerEscHandler);
   forceRepaintTop();
+  // 슬라이드 아웃 트랜지션(0.26s)이 끝난 뒤에 완전히 렌더 트리에서 빼줌
+  clearTimeout(drawerHideTimer);
+  drawerHideTimer = setTimeout(()=>{ drawer.classList.add('hidden'); }, 280);
 }
 function forceRepaintTop(){
   // 드로어 백드롭(전체 화면 반투명 오버레이)을 닫아도 iOS Safari가 노치 영역을
