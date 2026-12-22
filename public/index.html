@@ -462,7 +462,8 @@
       <div class="field" id="startDateField"><label>읽기 시작한 날짜</label><input id="startDateInput" type="date"></div>
       <div class="field" id="dateField"><label>완독 날짜</label><input id="dateInput" type="date"></div>
     </div>
-    <div class="field hidden" id="pausedDateField"><label>멈춘 날짜</label><input id="pausedDateInput" type="date"></div>
+    <div class="field hidden" id="pausedDateField"><label>이번에 멈춘 날짜</label><input id="pausedDateInput" type="date" oninput="updateOpenPauseFrom(this.value)"></div>
+    <div class="field hidden" id="resumeDateField"><label>다시 읽기 시작한 날짜</label><input id="resumeDateInput" type="date"></div>
     <div class="field" id="ratingField"><label>별점 <span id="ratingLabel" style="text-transform:none;color:var(--text);font-weight:600"></span></label>
       <div class="star-picker" id="starPicker" onclick="pickStar(event)">
         <span class="bg">★★★★★</span><span class="fg" id="starFg">★★★★★</span>
@@ -667,6 +668,8 @@ function unlockBodyScroll(){
   }
 }
 let currentQuotes = [];
+// 멈춤 구간들 - {from, to} 목록. to가 없으면(null) 아직 안 끝난(현재 멈춰있는) 구간
+let currentPausedPeriods = [];
 // 문구 목록 전체가 공용으로 쓰는 사진 미리보기 1장(저장 안 됨)
 let quotePhotoPreview = null;
 let expandedBooks = new Set();
@@ -1302,7 +1305,9 @@ function setStatus(s){
   const showQuotes = (s==='completed' || s==='reading' || s==='paused') ? '' : 'none';
   document.getElementById('startDateField').style.display = showStart;
   document.getElementById('dateField').style.display = showDate;
+  const hasOpenPause = currentPausedPeriods.some(p=>!p.to);
   document.getElementById('pausedDateField').classList.toggle('hidden', s!=='paused');
+  document.getElementById('resumeDateField').classList.toggle('hidden', !(s==='reading' && hasOpenPause));
   document.getElementById('ratingField').style.display = showRatingReview;
   document.getElementById('reviewField').style.display = showRatingReview;
   document.getElementById('quotesField').style.display = showQuotes;
@@ -1323,12 +1328,23 @@ function setStatus(s){
     if(!dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
     autoFillStartDate();
   }
-  // 멈춤으로 바꿨는데 멈춘 날짜가 비어있으면 일단 오늘로 채워둠 - 실제로 며칠 전에
-  // 멈췄다면 이 칸에서 날짜를 고쳐서 캘린더에 그 날짜까지만 "읽은 날"로 표시되게 함
+  // 멈춤으로 바꾸면 새 멈춤 구간을 하나 열어둠(이미 열려있으면 그대로 사용) -
+  // "이번에 멈춘 날짜" 칸에서 날짜를 고치면 그 구간의 시작일이 바뀜
   if(s==='paused'){
-    const pdEl = document.getElementById('pausedDateInput');
-    if(!pdEl.value) pdEl.value = new Date().toISOString().split('T')[0];
+    let open = currentPausedPeriods.find(p=>!p.to);
+    if(!open){ open = {from:new Date().toISOString().split('T')[0], to:null}; currentPausedPeriods.push(open); }
+    document.getElementById('pausedDateInput').value = open.from;
   }
+  // 멈춰있던 책을 다시 읽는 중으로 바꾸면(= 열린 멈춤 구간이 있으면) 다시 시작한
+  // 날짜를 입력받아서 저장할 때 그 구간을 닫음 - 멈췄던 기간만 캘린더에서 빠지게 됨
+  if(s==='reading' && hasOpenPause){
+    const resumeEl = document.getElementById('resumeDateInput');
+    if(!resumeEl.value) resumeEl.value = new Date().toISOString().split('T')[0];
+  }
+}
+function updateOpenPauseFrom(val){
+  const open = currentPausedPeriods.find(p=>!p.to);
+  if(open) open.from = val;
 }
 
 /* ---------------- 모달 열기/닫기 ---------------- */
@@ -1339,6 +1355,7 @@ function resetModalFields(){
   document.getElementById('startDateInput').value='';
   document.getElementById('dateInput').value='';
   document.getElementById('pausedDateInput').value='';
+  document.getElementById('resumeDateInput').value='';
   document.getElementById('reviewInput').value='';
   document.getElementById('wishCommentInput').value='';
   document.getElementById('searchResults').innerHTML='';
@@ -1349,6 +1366,7 @@ function openAddModal(defaultStatus){
   editingId=null; selectedCover=null; selectedDepthMm=null; selectedSpineMm=null; currentRating=0;
   selectedAuthor=''; selectedAladinItemId=null; selectedExtraInfo=null;
   currentQuotes=[]; quotePhotoPreview=null; renderQuotePhotoPreview();
+  currentPausedPeriods=[];
   startDateManuallyEdited=false;
   document.getElementById('modalTitle').textContent='책 기록하기';
   document.getElementById('modalSubtitle').textContent='제목을 검색하면 페이지 수를 자동으로 채워드려요';
@@ -1393,6 +1411,10 @@ function openEditModal(id){
   selectedAuthor=book.author||''; selectedAladinItemId=book.aladinItemId||null; selectedExtraInfo=null;
   currentQuotes=(book.quotes||[]).map(q=>({...q}));
   quotePhotoPreview=null; renderQuotePhotoPreview();
+  // 예전에 멈춘 날짜 하나만 저장하던 방식(pausedDate)으로 남아있는 책이 있으면
+  // 열린 멈춤 구간 하나로 변환해서 새 방식(pausedPeriods)으로 옮겨줌
+  currentPausedPeriods = book.pausedPeriods ? book.pausedPeriods.map(p=>({...p}))
+    : (book.pausedDate && book.status==='paused' ? [{from:book.pausedDate, to:null}] : []);
   startDateManuallyEdited=false;
   document.getElementById('modalTitle').textContent='책 수정하기';
   document.getElementById('modalSubtitle').textContent='내용을 고치거나 삭제할 수 있어요';
@@ -1405,7 +1427,6 @@ function openEditModal(id){
   document.getElementById('tagsInput').value=(book.tags||[]).join(', ');
   document.getElementById('startDateInput').value=book.startDate||'';
   document.getElementById('dateInput').value=book.completedDate||'';
-  document.getElementById('pausedDateInput').value=book.pausedDate||'';
   document.getElementById('reviewInput').value=book.review||'';
   document.getElementById('wishCommentInput').value=book.wishComment||'';
   syncDateBounds();
@@ -1623,6 +1644,7 @@ async function saveBook(){
   const startDate = document.getElementById('startDateInput').value || null;
   const completedDate = document.getElementById('dateInput').value || null;
   const pausedDate = document.getElementById('pausedDateInput').value || null;
+  const resumeDate = document.getElementById('resumeDateInput').value || null;
   const review = document.getElementById('reviewInput').value.trim();
   const wishComment = document.getElementById('wishCommentInput').value.trim();
   // 문구 앞에 일부러 넣은 공백(들여쓰기 등)이 저장할 때 사라지지 않도록 text는 trim하지
@@ -1638,6 +1660,13 @@ async function saveBook(){
     alert('읽기 시작한 날짜가 멈춘 날짜보다 늦을 수 없어요. 날짜를 확인해주세요.');
     return;
   }
+  if(currentStatus==='reading' && resumeDate){
+    const openPeriod = currentPausedPeriods.find(p=>!p.to);
+    if(openPeriod && openPeriod.from && new Date(resumeDate) < new Date(openPeriod.from)){
+      alert('다시 읽기 시작한 날짜가 멈춘 날짜보다 빠를 수 없어요. 날짜를 확인해주세요.');
+      return;
+    }
+  }
 
   // 표지 색 추출 + 클라우드 저장에 시간이 걸릴 수 있는데(특히 동기화 계정) 버튼이
   // 아무 반응 없이 그대로라 눌렀는지 안 눌렸는지 헷갈려서 여러 번 누르게 됐음
@@ -1648,11 +1677,22 @@ async function saveBook(){
     let color = colorFor(title);
     if(selectedCover){ const extracted = await extractDominantColor(selectedCover); if(extracted) color = extracted; }
 
+    // 멈춤 상태를 벗어나는데 아직 안 닫힌 멈춤 구간이 남아있으면 닫아줌 - 다시 읽기로
+    // 날짜를 입력했으면 그 날짜로, 완독으로 바로 넘어갔으면 완독 날짜로, 그 외엔
+    // 오늘 날짜로 닫아서 멈춘 기간이 항상 끝난 상태로 저장되게 함
+    if(currentStatus!=='paused'){
+      const openPeriod = currentPausedPeriods.find(p=>!p.to);
+      if(openPeriod){
+        openPeriod.to = (currentStatus==='reading' && resumeDate) ? resumeDate
+          : (currentStatus==='completed' ? completedDate : new Date().toISOString().split('T')[0]);
+      }
+    }
+
     const payload = {
       title, pages, tags, status: currentStatus,
       startDate: currentStatus==='wishlist' ? null : startDate,
       completedDate: currentStatus==='completed' ? completedDate : null,
-      pausedDate: currentStatus==='paused' ? pausedDate : null,
+      pausedPeriods: currentPausedPeriods,
       rating: currentStatus==='completed' ? currentRating : 0,
       review: currentStatus==='completed' ? review : '',
       wishComment: currentStatus==='wishlist' ? wishComment : (books.find(b=>b.id===editingId)?.wishComment || ''),
@@ -1701,15 +1741,6 @@ async function markWishStart(id){
   const book = books.find(b=>b.id===id);
   if(!book) return;
   book.status='reading'; book.startDate = new Date().toISOString().split('T')[0];
-  saveBooksRaw();
-  await saveBookToCloud(book);
-  render();
-}
-
-async function resumeReading(id){
-  const book = books.find(b=>b.id===id);
-  if(!book) return;
-  book.status='reading';
   saveBooksRaw();
   await saveBookToCloud(book);
   render();
@@ -1840,7 +1871,7 @@ function renderShelf(){
           <div class="rt" onclick="openEditModal(${book.id})">${book.title}</div>
           <div class="rd">${book.startDate?`${book.startDate}부터`:''} ${book.pages?`· ${book.pages}p`:''}</div>
         </div>
-        <button class="resume-btn" onclick="resumeReading(${book.id})">다시 읽기</button>
+        <button class="resume-btn" onclick="openEditModal(${book.id}); setStatus('reading');">다시 읽기</button>
       </div>`;
     });
     html += `</div>`;
@@ -2008,11 +2039,16 @@ function getBookRange(book){
   if(!start) return null;
   let end;
   if(book.status==='completed') end = book.completedDate || book.startDate;
-  else if(book.status==='reading') end = toLocalDateStr(new Date()); // 진행중이면 오늘까지
-  else if(book.status==='paused') end = book.pausedDate || book.startDate; // 멈춘 날짜까지만
+  // 읽는 중/멈춤 둘 다 일단 오늘까지로 잡고, 멈춘 기간은 isPausedOn으로 날짜별로 걸러냄
+  else if(book.status==='reading' || book.status==='paused') end = toLocalDateStr(new Date());
   else return null;
   if(end < start) end = start;
   return { start, end };
+}
+
+// 어떤 날짜(ds)가 이 책의 멈춤 구간 중 하나에 들어가는지 (멈춘 기간은 "읽은 날"에서 뺌)
+function isPausedOn(book, ds){
+  return (book.pausedPeriods||[]).some(p=> p.from && ds>=p.from && ds<=(p.to||toLocalDateStr(new Date())));
 }
 
 function renderCalendar(){
@@ -2033,7 +2069,7 @@ function renderCalendar(){
     const rangeEnd = parseLocalDate(range.end > monthEndStr ? monthEndStr : range.end);
     while(cursor <= rangeEnd){
       const ds = toLocalDateStr(cursor);
-      (byDate[ds] = byDate[ds]||[]).push(b);
+      if(!isPausedOn(b, ds)) (byDate[ds] = byDate[ds]||[]).push(b);
       cursor.setDate(cursor.getDate()+1);
     }
   });
@@ -2721,7 +2757,7 @@ async function generateCalShareImage(){
       const rangeEnd = parseLocalDate(range.end > monthEndStr ? monthEndStr : range.end);
       while(cursor <= rangeEnd){
         const ds = toLocalDateStr(cursor);
-        (byDate[ds] = byDate[ds]||[]).push(b);
+        if(!isPausedOn(b, ds)) (byDate[ds] = byDate[ds]||[]).push(b);
         cursor.setDate(cursor.getDate()+1);
       }
     });
