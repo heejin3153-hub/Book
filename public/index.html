@@ -44,7 +44,7 @@
     --text:#18181b; --text-muted:#8a8a92;
     --accent:#5b5bd6; --accent-soft:#eeeeff; --accent-dark:#4747b8;
     --danger:#e05252; --star:#f0ac1f; --green:#3fa88a;
-    --radius:16px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+    --radius:16px;
     --case-frame:#ded2ba; --case-board:#b89f78;
   }
   html[data-theme="dark"]{
@@ -62,9 +62,12 @@
      노치 위쪽이 본문과 다른 색(더 밝게)으로 번쩍였음 - body와 같은 색으로 맞춤 */
   html{ background:var(--bg); }
   html,body{margin:0;padding:0;}
+  /* env(safe-area-inset-*)는 커스텀 프로퍼티(var())를 거쳐서 쓰면 iOS WebKit에서
+     SPA 화면 전환 등으로 재계산될 때 값이 꼬이는 경우가 있어(탭 이동 후 상단
+     여백이 과하게 커지는 버그로 실제 확인됨) - calc() 안에 직접 적어서 우회함 */
   body{ background:var(--bg); color:var(--text); font-family:'Inter',-apple-system,'Malgun Gothic',sans-serif;
-    min-height:100vh; min-height:100dvh; padding-bottom:calc(100px + var(--safe-b)); -webkit-font-smoothing:antialiased; touch-action:manipulation; }
-  .wrap{ max-width:600px; margin:0 auto; padding:calc(28px + var(--safe-t)) 16px 0; }
+    min-height:100vh; min-height:100dvh; padding-bottom:calc(100px + env(safe-area-inset-bottom, 0px)); -webkit-font-smoothing:antialiased; touch-action:manipulation; }
+  .wrap{ max-width:600px; margin:0 auto; padding:calc(28px + env(safe-area-inset-top, 0px)) 16px 0; }
 
   h1.title{ font-size:23px; margin:0 0 4px; font-weight:800; letter-spacing:-0.02em; }
   .subtitle{ color:var(--text-muted); font-size:13px; margin:0 0 4px; font-weight:500; }
@@ -339,7 +342,7 @@
   @media(min-width:640px){ .card-top{ padding:26px 24px 16px; } }
   .card-body{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; padding:14px 18px 18px; }
   @media(min-width:640px){ .card-body{ padding:16px 24px 20px; } }
-  .card-footer{ flex-shrink:0; padding:12px 18px calc(14px + var(--safe-b)); border-top:1px solid var(--border); background:var(--surface); }
+  .card-footer{ flex-shrink:0; padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--border); background:var(--surface); }
   @media(min-width:640px){ .card-footer{ padding:14px 24px 20px; } }
   .card-top .ct{ font-size:17px; font-weight:800; letter-spacing:-0.01em; }
   .card-top .cs{ font-size:12px; color:var(--text-muted); margin-top:4px; font-weight:500; }
