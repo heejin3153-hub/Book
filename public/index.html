@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<!-- 노치/상태바 영역 색 - 테마 전환 시 applyTheme()이 #fafafa/#111114로 같이 바꿔줌.
+     status-bar-style은 standalone(홈화면 추가) 상태에서만 의미가 있고, default는
+     상태바를 배경과 분리된 색이 아니라 theme-color를 그대로 따르게 해줌 -
+     black-translucent처럼 본문 위로 겹치며 어두워 보이는 걸 피하려고 일부러 default로 둠 -->
+<meta name="theme-color" id="themeColorMeta" content="#fafafa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>
   (function(){
     try{
@@ -13,6 +20,10 @@
         actual = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
       }
       document.documentElement.setAttribute('data-theme', actual);
+      // applyTheme()이 돌기 전(스크립트 로딩 전) 첫 페인트에서도 상태바 색이 바로
+      // 맞게 나오도록 여기서도 한 번 맞춰둠(이후 전환은 applyTheme()이 담당)
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if(meta) meta.setAttribute('content', actual==='dark' ? '#111114' : '#fafafa');
     }catch(e){}
   })();
 </script>
@@ -46,6 +57,10 @@
   }
   html[data-theme="light"]{ color-scheme: light; }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  /* iOS Safari에서 위로 오버스크롤(바운스)하면 body 뒤의 html 배경이 잠깐
+     드러나는데, 지정을 안 해두면 기본값(흰색)이 그대로 보여서 다크모드일 때
+     노치 위쪽이 본문과 다른 색(더 밝게)으로 번쩍였음 - body와 같은 색으로 맞춤 */
+  html{ background:var(--bg); }
   html,body{margin:0;padding:0;}
   body{ background:var(--bg); color:var(--text); font-family:'Inter',-apple-system,'Malgun Gothic',sans-serif;
     min-height:100vh; min-height:100dvh; padding-bottom:calc(100px + var(--safe-b)); -webkit-font-smoothing:antialiased; touch-action:manipulation; }
@@ -1142,6 +1157,10 @@ function applyTheme(){
     actual = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   }
   document.documentElement.setAttribute('data-theme', actual);
+  // 상태바/노치 색도 같이 맞춤(:root --bg/dark --bg와 동일한 값) - CSS 변수를 못 읽는
+  // meta 태그라 값을 직접 맞춰 넣어야 함
+  const themeColorMeta = document.getElementById('themeColorMeta');
+  if(themeColorMeta) themeColorMeta.setAttribute('content', actual==='dark' ? '#111114' : '#fafafa');
 }
 // 캔버스로 그리는 공유 이미지는 CSS 변수를 못 쓰니, 지금 실제 적용된 화면 테마를 그대로
 // 따라가도록 색을 직접 골라줌 - :root/[data-theme=dark] CSS 변수 값과 동일하게 맞춤
