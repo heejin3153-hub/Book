@@ -1267,12 +1267,65 @@ function autoGrowQuote(el){
 // 자꾸 끊겨 보임 - 빈 줄(진짜 문단 구분)은 살리고, 그 외의 한 줄짜리 개행은 띄어쓰기로
 // 합쳐서 자연스러운 문장으로 만듦
 function cleanPastedQuoteText(text){
-  return text
+  const joined = text
     .replace(/\r\n/g, '\n')
     .split(/\n{2,}/)
     .map(para => para.split('\n').map(line=>line.trim()).filter(Boolean).join(' ').replace(/[ \t]{2,}/g,' ').trim())
     .filter(Boolean)
     .join('\n\n');
+  return restoreKoreanSpacing(joined);
+}
+// 책 페이지 사진에서 아이폰 Live Text 등으로 글자를 인식해 복사해오면, 인쇄가
+// 빽빽하게(양쪽정렬) 돼 있을 때 글자 사이 좁은 간격을 OCR이 띄어쓰기로 인식 못 해서
+// 통째로 붙어버리는 경우가 많음. 원본 간격 정보 자체가 사라진 뒤라 완벽한 복원은
+// 불가능하지만, 흔한 조사/어미 뒤에는 거의 항상 새 단어가 오고 문장부호 바로 옆은
+// 거의 항상 띄어 써야 한다는 점을 이용해 최대한 자연스럽게 되살려줌(완벽하진 않음).
+// 은/는/이/가/을/를처럼 한 글자짜리 조사는 평범한 단어 중간에도 똑같이 나타나는 경우가
+// 많아(예: "가져"→"가+져"로 잘못 쪼개짐) 오히려 멀쩡한 문장을 망가뜨리기 쉬워서 뺐고,
+// 두 글자 이상이라 비교적 안전한 조사/어미 조합만 사용함
+const KOREAN_SAFE_MULTI_MARKERS = [
+  '습니다만','습니까','습니다','하였습니다','했습니다','였습니다','이었습니다','입니다',
+  '이에요','거예요','예요','잖아요','더라고요','더라고','네요','는데도','는데요','는데','니까요','으니까','니까',
+  '거든요','거든','던데요','던데','으면서도','면서도','으면서','면서','지만','으며','지요','죠',
+  '라고요','라고','다고요','다고','자고','냐고','느냐고','이라고','이라며','라며','이며',
+  '하고는','에서는','에게는','으로는','로는','에서도','에게도','으로도','로도',
+  '까지는','부터는','보다는','처럼은','만큼은','이라서','라서',
+  '거나','든지','인데요','인데','구나','는구나','군요','던가요','던가',
+  '을까요','ㄹ까요','을까','ㄹ까','겠지만','겠지','겠다',
+  '에서','에게','으로','까지','부터','처럼','보다','마저','조차','밖에','마다','마냥','치고','대로','만큼','이랑','하고'
+].sort((a,b)=>b.length-a.length);
+const HANGUL_CHAR_RE = /[가-힣]/;
+function restoreKoreanSpacingInRun(run){
+  let out = '';
+  let i = 0;
+  while(i < run.length){
+    let marker = null;
+    if(i>0){
+      for(const m of KOREAN_SAFE_MULTI_MARKERS){
+        if(run.startsWith(m, i)){ marker = m; break; }
+      }
+    }
+    if(marker){
+      out += marker;
+      const nextPos = i + marker.length;
+      if(nextPos < run.length && HANGUL_CHAR_RE.test(run[nextPos])) out += ' ';
+      i = nextPos;
+    }else{
+      out += run[i];
+      i++;
+    }
+  }
+  return out;
+}
+function restoreKoreanSpacing(text){
+  return text
+    .replace(/[가-힣]+/g, run => restoreKoreanSpacingInRun(run))
+    // 문장부호(. ! ?) 바로 뒤에 공백 없이 글자나 따옴표가 바로 오면 새 문장/대사가
+    // 시작되는 경계일 가능성이 매우 높음("...쉬었다."앞으로" → "...쉬었다." 앞으로")
+    // ※ 따옴표 바로 뒤에 글자가 오는 경우는 "라고/하고" 같은 인용 조사가 따옴표에
+    // 붙어 쓰이는 정상적인 경우가 많아(예: "안녕"이라고) 일부러 건드리지 않음
+    .replace(/([.!?])(["'「『])?(?=[가-힣])/g, (m,p1,p2)=> p1+(p2||'')+' ')
+    .replace(/[ \t]{2,}/g,' ');
 }
 function handleQuoteTextPaste(e, i){
   const text = (e.clipboardData || window.clipboardData).getData('text/plain');
