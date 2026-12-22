@@ -79,7 +79,7 @@
   .topbar-title{ font-size:15px; font-weight:800; color:var(--text); }
 
   /* 왼쪽 슬라이드 사이드 메뉴 */
-  .drawer-backdrop{ position:fixed; inset:0; background:rgba(24,24,27,0.4); z-index:90; transition:opacity 0.22s ease; }
+  .drawer-backdrop{ position:fixed; inset:0; background:rgba(24,24,27,0.4); z-index:90; }
   .side-drawer{ position:fixed; top:0; bottom:0; left:0; width:min(84vw, 320px); background:var(--surface); z-index:91; display:flex; flex-direction:column; box-shadow:2px 0 24px rgba(0,0,0,0.15); transform:translateX(-100%); transition:transform 0.26s cubic-bezier(.2,.8,.2,1); padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .side-drawer.open{ transform:translateX(0); }
   .drawer-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:22px 18px 16px; }
@@ -1020,6 +1020,14 @@ function closeDrawer(){
   document.getElementById('drawerBackdrop').classList.add('hidden');
   unlockBodyScroll();
   document.removeEventListener('keydown', drawerEscHandler);
+  forceRepaintTop();
+}
+function forceRepaintTop(){
+  // 드로어 백드롭(전체 화면 반투명 오버레이)을 닫아도 iOS Safari가 노치 영역을
+  // 회색으로 눌어붙은 채로 안 돌려놓는 경우가 있어서(새로고침 전까지 지속),
+  // html에 미세한 transform을 줬다가 다음 프레임에 지워서 강제로 다시 그리게 함
+  document.documentElement.style.transform = 'translateZ(0)';
+  requestAnimationFrame(()=>{ document.documentElement.style.transform = ''; });
 }
 function drawerSwitchView(view){
   switchView(view);
