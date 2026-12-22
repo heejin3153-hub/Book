@@ -1127,9 +1127,20 @@ function importData(event){
       const imported = JSON.parse(e.target.result);
       if(!Array.isArray(imported)) throw new Error('형식 오류');
       const existingIds = new Set(books.map(b=>b.id));
+      // id가 이미 있는 책은 원래 무조건 건너뛰었는데, 같은 파일을 고쳐서(표지/인용문 보완 등)
+      // 다시 가져오기 할 때 계속 0권으로 막혀서 업데이트할 방법이 없었음. id가 겹치는 책이
+      // 있으면 덮어쓸지 먼저 물어보고, 수락하면 겹치는 책은 가져온 내용으로 교체함
+      const dupCount = imported.filter(b=> b && b.title && existingIds.has(b.id)).length;
+      const overwrite = dupCount>0 && confirm(`이미 있는 책 ${dupCount}권을 찾았어요. 가져온 내용으로 덮어쓸까요?\n("취소"를 누르면 겹치는 책은 그대로 두고 새 책만 추가해요)`);
       const newBooks = [];
+      const updatedBooks = [];
       imported.forEach(b=>{
-        if(b && b.title && !existingIds.has(b.id)){
+        if(!b || !b.title) return;
+        if(existingIds.has(b.id)){
+          if(!overwrite) return;
+          const idx = books.findIndex(x=>x.id===b.id);
+          if(idx>-1){ books[idx] = { ...books[idx], ...b }; updatedBooks.push(books[idx]); }
+        }else{
           const nb = { status:'completed', tags:[], startDate:null, ...b };
           books.push(nb);
           newBooks.push(nb);
@@ -1137,13 +1148,17 @@ function importData(event){
         }
       });
       saveBooksRaw();
-      if(newBooks.length>0 && currentUser && fbDb){
+      if((newBooks.length>0 || updatedBooks.length>0) && currentUser && fbDb){
         const batch = fbDb.batch();
         newBooks.forEach(b=> batch.set(booksCollection().doc(String(b.id)), b));
+        updatedBooks.forEach(b=> batch.set(booksCollection().doc(String(b.id)), b));
         await batch.commit();
       }
       render();
-      alert(`${newBooks.length}권을 가져왔어요! (중복은 자동으로 건너뜀)`);
+      const parts = [];
+      if(newBooks.length>0) parts.push(`${newBooks.length}권 추가`);
+      if(updatedBooks.length>0) parts.push(`${updatedBooks.length}권 업데이트`);
+      alert(parts.length>0 ? parts.join(', ')+'했어요!' : '새로 추가되거나 업데이트된 책이 없어요.');
     }catch(err){
       alert('파일을 읽을 수 없어요. 이 앱에서 내보낸 JSON 파일인지 확인해주세요.');
     }
