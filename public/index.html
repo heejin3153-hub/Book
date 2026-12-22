@@ -271,6 +271,7 @@
   .qf-controls .period-select{ flex:0 0 auto; }
   .qf-fav-filter{ background:var(--bg); border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:20px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; }
   .qf-fav-filter.on{ background:var(--accent-soft); color:var(--accent-dark); border-color:transparent; }
+  .qf-more-btn{ display:block; width:100%; margin-top:14px; background:var(--bg); border:1.5px solid var(--border-2); color:var(--accent-dark); border-radius:10px; padding:9px; font-size:12.5px; font-weight:700; cursor:pointer; }
 
 
   /* 위시리스트 */
@@ -1209,9 +1210,25 @@ function renderQuotesContainer(){
       </div>
     </div>
   `).join('');
-  // 기존에 길게 써둔 문구를 다시 열었을 때도 처음부터 늘어난 높이로 보이게(입력 이벤트가
-  // 나기 전이라 자동 계산이 안 된 상태) 렌더 직후 한 번씩 직접 맞춰줌
-  el.querySelectorAll('textarea').forEach(autoGrowQuote);
+  // 기존에 길게 써둔 문구를 다시 열었을 때도 처음부터 늘어난 높이로 보이게 높이를
+  // 맞춰줘야 하는데, 인용문이 수백 개인 책(피클로 대량 수입한 책 등)은 전부 한 번에
+  // 재면 강제 리플로우가 누적돼 모달이 몇 초씩 멈춘 것처럼 느껴짐 - 화면 근처로
+  // 올 때(IntersectionObserver)만 그때그때 재서 체감 지연 없이 열리게 함
+  el.querySelectorAll('.quote-entry').forEach(observeQuoteGrow);
+}
+let quoteGrowObserver = null;
+function observeQuoteGrow(entryEl){
+  if(!quoteGrowObserver){
+    quoteGrowObserver = new IntersectionObserver((entries)=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting){
+          entry.target.querySelectorAll('textarea').forEach(autoGrowQuote);
+          quoteGrowObserver.unobserve(entry.target);
+        }
+      });
+    }, { root: document.querySelector('#addModal .card-body'), rootMargin: '400px 0px' });
+  }
+  quoteGrowObserver.observe(entryEl);
 }
 function addQuoteField(){ currentQuotes.push({page:'', text:'', myThought:''}); renderQuotesContainer(); }
 function updateQuote(i, field, val){ if(currentQuotes[i]) currentQuotes[i][field]=val; }
@@ -1461,10 +1478,8 @@ function openEditModal(id){
   document.getElementById('finishBtn').classList.toggle('hidden', book.status!=='reading' && book.status!=='paused');
   document.getElementById('addModal').classList.remove('hidden');
   lockBodyScroll();
-  // renderQuotesContainer()는 모달이 아직 숨겨진(display:none) 상태에서 호출돼서
-  // 그때 계산한 scrollHeight가 0으로 나와 문구 칸이 찌그러져 보임 - 모달이 실제로
-  // 보이게 된 지금 다시 한 번 정확한 높이로 맞춰줌
-  document.getElementById('quotesContainer').querySelectorAll('textarea').forEach(autoGrowQuote);
+  // renderQuotesContainer()에서 건 IntersectionObserver가 모달이 실제로 보이게 된
+  // 지금부터 화면 근처 문구 칸들의 높이를 알아서 맞춰줌(위 참고)
 }
 
 function closeAddModal(){
@@ -2369,9 +2384,12 @@ function renderStats(){
 // (완독일이 없는 책은 시작일 기준으로, 그마저도 없으면 맨 뒤로)
 let quotesFeedFavOnly = false;
 let quotesFeedSort = 'latest';
+let quotesFeedExpanded = new Set(); // 문장이 수백 개인 책을 "더보기"로 펼쳐본 책 id들
+const QUOTES_FEED_PREVIEW_LIMIT = 8;
 function openQuotesFeedView(){
   quotesFeedFavOnly = false;
   quotesFeedSort = 'latest';
+  quotesFeedExpanded = new Set();
   renderQuotesFeed();
   document.getElementById('quotesFeedModal').classList.remove('hidden');
   lockBodyScroll();
@@ -2387,6 +2405,7 @@ function toggleQuoteFavorite(bookId, qIdx){
   saveBookToCloud(book);
   renderQuotesFeed();
 }
+function expandQuotesFeedBook(bookId){ quotesFeedExpanded.add(bookId); renderQuotesFeed(); }
 function renderQuotesFeed(){
   const matchesQuote = q => q.text && q.text.trim() && (!quotesFeedFavOnly || q.favorite);
   let list = books.filter(b => (b.status==='completed' || b.status==='reading' || b.status==='paused') && (b.quotes||[]).some(matchesQuote));
@@ -2411,21 +2430,30 @@ function renderQuotesFeed(){
     el.innerHTML = controls + `<div class="info-loading">${quotesFeedFavOnly ? '즐겨찾은 문장이 아직 없어요.' : '아직 남긴 인용문이 없어요.'}</div>`;
     return;
   }
-  el.innerHTML = controls + list.map((b,i)=> `
+  el.innerHTML = controls + list.map((b,i)=> {
+    // 문장이 수백 개인 책(대량 수입한 책 등)을 전부 한 번에 그리면 DOM이 너무 커져서
+    // 스크롤이 버벅이거나 멈춘 것처럼 느껴짐 - 처음엔 일부만 보여주고 "더보기"로 펼침
+    const matched = b.quotes.map((q,qi)=>({q,qi})).filter(x=>matchesQuote(x.q));
+    const expanded = quotesFeedExpanded.has(b.id);
+    const shown = expanded ? matched : matched.slice(0, QUOTES_FEED_PREVIEW_LIMIT);
+    const restCount = matched.length - shown.length;
+    return `
     <div class="qf-entry">
       <div class="qf-title">${escapeHtml(b.title)}</div>
       <div class="qf-meta">${b.completedDate||b.startDate||''}${b.author?` · ${escapeHtml(cleanAuthor(b.author))}`:''}</div>
-      ${b.quotes.map((q,qi)=> matchesQuote(q) ? `
+      ${shown.map(({q,qi})=> `
         <div class="qf-quote" onclick="goToQuoteInBook(${b.id},${qi})">
           <button type="button" class="qf-fav-btn ${q.favorite?'on':''}" onclick="event.stopPropagation(); toggleQuoteFavorite(${b.id},${qi})">${q.favorite?'★':'☆'}</button>
           ${q.page?`<div class="qf-quote-page">${escapeHtml(q.page)}</div>`:''}
           <div class="qf-quote-text">${escapeHtml(q.text)}</div>
           ${q.myThought && q.myThought.trim()?`<div class="qf-quote-thought">${escapeHtml(q.myThought)}</div>`:''}
         </div>
-      ` : '').join('')}
+      `).join('')}
+      ${restCount>0?`<button type="button" class="qf-more-btn" onclick="expandQuotesFeedBook(${b.id})">문장 ${restCount}개 더보기</button>`:''}
     </div>
     ${i<list.length-1?'<div class="essay-divider"></div>':''}
-  `).join('');
+  `;
+  }).join('');
 }
 // 인용문 모아보기에서 문장을 누르면 그 책 수정 화면을 열고, 해당 문구가 있는
 // 자리로 스크롤 + 잠깐 하이라이트해서 바로 눈에 띄게 함
@@ -2435,6 +2463,10 @@ function goToQuoteInBook(bookId, qIdx){
   setTimeout(()=>{
     const el = document.getElementById('quoteEntry'+qIdx);
     if(!el) return;
+    // 지연 측정(IntersectionObserver)이 아직 안 돌았을 수 있으니 이동할 칸만 먼저
+    // 직접 높이를 맞춰서, 스크롤해서 도착했을 때 바로 제대로 된 크기로 보이게 함
+    el.querySelectorAll('textarea').forEach(autoGrowQuote);
+    if(quoteGrowObserver) quoteGrowObserver.unobserve(el);
     el.scrollIntoView({behavior:'smooth', block:'center'});
     el.classList.add('quote-jump-highlight');
     setTimeout(()=> el.classList.remove('quote-jump-highlight'), 1600);
