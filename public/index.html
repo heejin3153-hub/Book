@@ -811,6 +811,14 @@ function unlockBodyScroll(){
     document.body.style.right = '';
     document.body.style.width = '';
     window.scrollTo(0, lockedScrollY);
+    // iOS Safari가 body가 position:fixed였던 동안 자기 UI(상태바 쪽 배경색)
+    // 추적을 놓쳐서, 풀어준 뒤에도 노치 영역이 회색으로 눌어붙은 채 안 돌아오는
+    // 경우가 있음(새로고침 전까지 지속) - 스크롤을 아주 살짝 흔들어서 다시
+    // 추적하게 만듦
+    requestAnimationFrame(()=>{
+      window.scrollTo(0, lockedScrollY+1);
+      requestAnimationFrame(()=>{ window.scrollTo(0, lockedScrollY); });
+    });
   }
 }
 let currentQuotes = [];
