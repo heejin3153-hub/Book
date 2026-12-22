@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <!-- 노치/상태바 영역 색 - 테마 전환 시 applyTheme()이 #fafafa/#111114로 같이 바꿔줌.
-     status-bar-style은 standalone(홈화면 추가) 상태에서만 의미가 있고, default는
-     상태바를 배경과 분리된 색이 아니라 theme-color를 그대로 따르게 해줌 -
-     black-translucent처럼 본문 위로 겹치며 어두워 보이는 걸 피하려고 일부러 default로 둠 -->
+     apple-mobile-web-app-capable(+status-bar-style)은 일부러 안 넣음 - 넣으면 iOS가
+     홈화면 웹앱을 완전 standalone 모드로 바꾸면서 상태바 영역을 네이티브가 한 번 더
+     확보해버려서, 이미 우리가 넣어둔 safe-area-inset-top 패딩과 이중으로 겹쳐
+     상단 여백이 과하게 커짐(실제로 확인된 회귀) - theme-color만으로도 상태바
+     색상 자체는 맞출 수 있어서 이 메타들 없이 감 -->
 <meta name="theme-color" id="themeColorMeta" content="#fafafa">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>
   (function(){
     try{
