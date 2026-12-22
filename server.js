@@ -77,11 +77,10 @@ app.get('/api/search', async (req, res) => {
 
 // 예스24 상세조회(detail=Y)로 페이지 수를 가져옴 - 책등 사진 조회에 쓰던 것과 같은 키.
 // itemList에 detail=Y를 줘도 되지만 itemDetail이 ISBN 단건 조회용으로 더 정확함.
-// 응답 包装이 {success,message,data,errorCode} 안에 다시 {meta,data}로 감싸져 있어서
-// (목록은 data.data.items, 단건은 data.data로 추정 - 공식 문서가 100% 명확친 않아
-// 방어적으로 두 경로 다 확인함) 실패해도 null만 반환하고 조용히 구글북스로 넘어감.
-// pages와 함께 실패 사유(reason)·원본 응답(raw)도 돌려줘서, 실패했을 때 어느
-// 단계에서 왜 막혔는지(키 없음/API 오류/필드 없음/페이지 수 없음) 구분할 수 있게 함
+// 응답 包装이 {success,message,data:{meta,items:[...],currentPage,pageSize,totalCount,
+// errorCode}} 형태로, 단건 조회도 목록과 동일하게 items 배열(길이 1)로 옴 - ?debug=1로
+// 실제 호출해서 확인함(이전엔 문서만 보고 data.data가 바로 아이템인 줄 알았던 게 버그였음 -
+// NO_PAGES_FIELD로 항상 실패하고 조용히 구글북스로만 넘어가고 있었음)
 async function fetchYes24Pages(isbn) {
   if (!YES24_API_KEY) return { pages: null, reason: 'NO_API_KEY', raw: null };
   try {
@@ -89,7 +88,7 @@ async function fetchYes24Pages(isbn) {
     const r = await fetch(url, { headers: { 'X-Api-Key': YES24_API_KEY } });
     const json = await r.json();
     if (!json || json.success === false) return { pages: null, reason: 'API_NOT_SUCCESS', raw: json };
-    const item = (json.data && json.data.data) || json.data || null;
+    const item = (json.data && json.data.items && json.data.items[0]) || null;
     if (!item) return { pages: null, reason: 'NO_ITEM_IN_RESPONSE', raw: json };
     const pages = Number(item.pages);
     if (!(pages > 0)) return { pages: null, reason: 'NO_PAGES_FIELD', raw: json };
