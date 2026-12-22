@@ -250,6 +250,15 @@
   .essay-review{ font-size:14px; color:var(--text); line-height:1.75; white-space:pre-line; margin-top:10px; }
   .essay-divider{ border-top:1px dashed var(--border); }
 
+  .qf-entry{ padding:16px 0; }
+  .qf-entry:first-child{ padding-top:0; }
+  .qf-title{ font-size:15px; font-weight:800; color:var(--text); }
+  .qf-meta{ font-size:11.5px; color:var(--text-muted); margin-top:2px; font-weight:600; }
+  .qf-quote{ margin-top:12px; padding-left:12px; border-left:3px solid var(--accent-soft); }
+  .qf-quote-page{ font-size:11px; color:var(--text-muted); font-weight:700; margin-bottom:4px; }
+  .qf-quote-text{ font-size:14px; color:var(--text); line-height:1.7; white-space:pre-line; }
+  .qf-quote-thought{ font-size:12.5px; color:var(--text-muted); line-height:1.6; white-space:pre-line; margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); }
+
   /* 위시리스트 */
   .wish-row{ display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--border); }
   .wish-row:last-child{ border-bottom:none; }
@@ -540,6 +549,20 @@
     <div class="card-body">
       <div class="card-divider"></div>
       <div id="bookInfoContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 인용문 전체 모아보기 모달 -->
+<div id="quotesFeedModal" class="modal-back hidden">
+  <div class="card">
+    <div class="card-top">
+      <div><div class="ct">인용문 모아보기</div><div class="cs" id="quotesFeedSubtitle">남겨둔 문장들을 모아봐요</div></div>
+      <button class="card-close" onclick="closeQuotesFeedModal()">&times;</button>
+    </div>
+    <div class="card-body">
+      <div class="card-divider"></div>
+      <div id="quotesFeedContent"></div>
     </div>
   </div>
 </div>
@@ -2223,12 +2246,45 @@ function renderStats(){
   }
 
   html += `<div class="card-divider"></div>
-    <button type="button" class="btn-secondary" onclick="openEssayView()">📖 내 리뷰 모아보기</button>`;
+    <button type="button" class="btn-secondary" onclick="openEssayView()">📖 내 리뷰 모아보기</button>
+    <button type="button" class="btn-secondary" style="margin-top:8px" onclick="openQuotesFeedView()">💬 인용문 모아보기</button>`;
 
   document.getElementById('statsView').innerHTML = html;
   fitStatBoxText();
   mountRatingLines();
 }
+
+// 인용문 전체 모아보기 - 완독/읽는 중인 책 중 인용문을 남긴 것만 최신순으로 모아서 보여줌
+// (인용문은 완독·읽는 중 책 둘 다에서 남길 수 있어서 완독일이 없는 책은 맨 뒤로)
+function openQuotesFeedView(){
+  const list = books
+    .filter(b => (b.status==='completed' || b.status==='reading') && (b.quotes||[]).some(q=>q.text && q.text.trim()))
+    .sort((a,b)=> (b.completedDate||b.startDate||'').localeCompare(a.completedDate||a.startDate||''));
+  const totalQuotes = list.reduce((s,b)=> s + b.quotes.filter(q=>q.text && q.text.trim()).length, 0);
+  document.getElementById('quotesFeedSubtitle').textContent = list.length ? `${list.length}권 · 문장 ${totalQuotes}개` : '남겨둔 문장들을 모아봐요';
+  const el = document.getElementById('quotesFeedContent');
+  if(list.length===0){
+    el.innerHTML = `<div class="info-loading">아직 남긴 인용문이 없어요.</div>`;
+  }else{
+    el.innerHTML = list.map((b,i)=> `
+      <div class="qf-entry">
+        <div class="qf-title">${escapeHtml(b.title)}</div>
+        <div class="qf-meta">${b.completedDate||b.startDate||''}${b.author?` · ${escapeHtml(cleanAuthor(b.author))}`:''}</div>
+        ${b.quotes.filter(q=>q.text && q.text.trim()).map(q=>`
+          <div class="qf-quote">
+            ${q.page?`<div class="qf-quote-page">${escapeHtml(q.page)}</div>`:''}
+            <div class="qf-quote-text">${escapeHtml(q.text)}</div>
+            ${q.myThought && q.myThought.trim()?`<div class="qf-quote-thought">${escapeHtml(q.myThought)}</div>`:''}
+          </div>
+        `).join('')}
+      </div>
+      ${i<list.length-1?'<div class="essay-divider"></div>':''}
+    `).join('');
+  }
+  document.getElementById('quotesFeedModal').classList.remove('hidden');
+  lockBodyScroll();
+}
+function closeQuotesFeedModal(){ document.getElementById('quotesFeedModal').classList.add('hidden'); unlockBodyScroll(); }
 
 // 리뷰 모아보기(독서 에세이) - 완독한 책 중 리뷰를 남긴 것만 최신순으로 이어붙여서 보여줌
 function openEssayView(){
