@@ -33,7 +33,7 @@
     --text:#18181b; --text-muted:#8a8a92;
     --accent:#5b5bd6; --accent-soft:#eeeeff; --accent-dark:#4747b8;
     --danger:#e05252; --star:#f0ac1f; --green:#3fa88a;
-    --radius:16px; --safe-b: env(safe-area-inset-bottom, 0px);
+    --radius:16px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
     --case-frame:#ded2ba; --case-board:#b89f78;
   }
   html[data-theme="dark"]{
@@ -49,16 +49,29 @@
   html,body{margin:0;padding:0;}
   body{ background:var(--bg); color:var(--text); font-family:'Inter',-apple-system,'Malgun Gothic',sans-serif;
     min-height:100vh; min-height:100dvh; padding-bottom:calc(100px + var(--safe-b)); -webkit-font-smoothing:antialiased; touch-action:manipulation; }
-  .wrap{ max-width:600px; margin:0 auto; padding:28px 16px 0; }
+  .wrap{ max-width:600px; margin:0 auto; padding:calc(28px + var(--safe-t)) 16px 0; }
 
-  .header-row{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-  .header-menu{ background:var(--surface); border:1px solid var(--border); color:var(--text-muted); width:34px; height:34px; border-radius:10px; font-size:17px; cursor:pointer; flex-shrink:0; line-height:1; }
   h1.title{ font-size:23px; margin:0 0 4px; font-weight:800; letter-spacing:-0.02em; }
-  .subtitle{ color:var(--text-muted); font-size:13px; margin:0 0 22px; font-weight:500; }
+  .subtitle{ color:var(--text-muted); font-size:13px; margin:0 0 4px; font-weight:500; }
 
-  .tabs{ display:flex; gap:6px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:4px; margin-bottom:18px; position:sticky; top:10px; z-index:10; overflow-x:auto; -webkit-overflow-scrolling:touch; }
-  .tab{ flex:1 0 auto; min-width:64px; background:none; border:none; color:var(--text-muted); font-size:12.5px; font-weight:600; padding:10px 8px; cursor:pointer; border-radius:9px; white-space:nowrap; }
-  .tab.active{ color:var(--text); background:var(--bg); }
+  /* 상단 1줄 바 - 왼쪽 메뉴, 가운데 현재 화면 이름, 오른쪽 책 추가(기존 탭+⋯+FAB를 대체) */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; position:sticky; top:10px; z-index:10; }
+  .topbar-btn{ background:var(--surface); border:1px solid var(--border); color:var(--text); width:38px; height:38px; border-radius:11px; font-size:18px; cursor:pointer; flex-shrink:0; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 2px rgba(0,0,0,0.03); }
+  .topbar-btn:active{ background:var(--accent-soft); color:var(--accent-dark); }
+  .topbar-title{ font-size:15px; font-weight:800; color:var(--text); }
+
+  /* 왼쪽 슬라이드 사이드 메뉴 */
+  .drawer-backdrop{ position:fixed; inset:0; background:rgba(24,24,27,0.4); z-index:90; transition:opacity 0.22s ease; }
+  .side-drawer{ position:fixed; top:0; bottom:0; left:0; width:min(84vw, 320px); background:var(--surface); z-index:91; display:flex; flex-direction:column; box-shadow:2px 0 24px rgba(0,0,0,0.15); transform:translateX(-100%); transition:transform 0.26s cubic-bezier(.2,.8,.2,1); padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .side-drawer.open{ transform:translateX(0); }
+  .drawer-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:22px 18px 16px; }
+  .drawer-section{ padding:6px 12px; }
+  .drawer-group-label{ font-size:11px; letter-spacing:0.03em; text-transform:uppercase; color:var(--text-muted); font-weight:700; padding:10px 10px 4px; }
+  .drawer-item{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:none; color:var(--text); font-size:14.5px; font-weight:600; padding:12px 10px; border-radius:10px; cursor:pointer; }
+  .drawer-item:active{ background:var(--bg); }
+  .drawer-item.active{ background:var(--accent-soft); color:var(--accent-dark); }
+  .drawer-divider{ border-top:1px solid var(--border); margin:8px 14px; }
+  .drawer-bottom{ margin-top:auto; padding:12px; border-top:1px solid var(--border); }
 
   .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px 16px; box-shadow:0 1px 2px rgba(0,0,0,0.02); }
 
@@ -301,8 +314,6 @@
   .wish-row .start-btn{ margin-left:auto; background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 12px; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0; }
   .wish-comment{ font-size:11.5px; color:var(--text-muted); margin-top:3px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 
-  .fab{ position:fixed; right:18px; bottom:calc(20px + var(--safe-b)); width:56px; height:56px; border-radius:50%; background:var(--accent); border:none; color:#fff; font-size:27px; cursor:pointer; box-shadow:0 8px 20px rgba(91,91,214,0.35), 0 2px 6px rgba(0,0,0,0.08); display:flex; align-items:center; justify-content:center; z-index:20; }
-  .fab:active{ transform:scale(0.95); }
 
   .modal-back{ position:fixed; inset:0; background:rgba(24,24,27,0.4); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; overscroll-behavior:contain; touch-action:none; }
   @media(min-width:640px){ .modal-back{ align-items:center; padding:20px; } }
@@ -448,18 +459,10 @@
 <body>
 
 <div class="wrap">
-  <div class="header-row">
-    <div>
-      <h1 class="title" id="appTitle">독서기록</h1>
-      <p class="subtitle hidden" id="appSubtitle"></p>
-    </div>
-    <button class="header-menu" onclick="openTitleModal()" aria-label="설정">⋯</button>
-  </div>
-
-  <div class="tabs">
-    <button class="tab active" id="tabShelf" onclick="switchView('shelf')">책장</button>
-    <button class="tab" id="tabCalendar" onclick="switchView('calendar')">캘린더</button>
-    <button class="tab" id="tabStats" onclick="switchView('stats')">통계</button>
+  <div class="topbar">
+    <button class="topbar-btn" onclick="openDrawer()" aria-label="메뉴">☰</button>
+    <div class="topbar-title" id="topbarTitle">책장</div>
+    <button class="topbar-btn" onclick="openAddModal()" aria-label="책 추가">+</button>
   </div>
 
   <div class="panel">
@@ -469,7 +472,32 @@
   </div>
 </div>
 
-<button class="fab" onclick="openAddModal()" aria-label="책 추가">+</button>
+<!-- 왼쪽 슬라이드 사이드 메뉴 -->
+<div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="closeDrawer()"></div>
+<div id="sideDrawer" class="side-drawer">
+  <div class="drawer-top">
+    <div>
+      <h1 class="title" id="appTitle">독서기록</h1>
+      <p class="subtitle hidden" id="appSubtitle"></p>
+    </div>
+    <button class="card-close" onclick="closeDrawer()" aria-label="메뉴 닫기">&times;</button>
+  </div>
+  <div class="drawer-section">
+    <button type="button" class="drawer-item" data-view="shelf" onclick="drawerSwitchView('shelf')">📚 책장</button>
+    <button type="button" class="drawer-item" data-view="calendar" onclick="drawerSwitchView('calendar')">📅 캘린더</button>
+    <button type="button" class="drawer-item" data-view="stats" onclick="drawerSwitchView('stats')">📊 통계</button>
+  </div>
+  <div class="drawer-divider"></div>
+  <div class="drawer-section">
+    <div class="drawer-group-label">모아보기</div>
+    <button type="button" class="drawer-item" onclick="drawerOpenWishlist()">📌 위시리스트</button>
+    <button type="button" class="drawer-item" onclick="drawerAction(openQuotesFeedView)">❝ 인용문 모아보기</button>
+    <button type="button" class="drawer-item" onclick="drawerAction(openEssayView)">📝 내 리뷰 모아보기</button>
+  </div>
+  <div class="drawer-bottom">
+    <button type="button" class="drawer-item" onclick="drawerAction(openTitleModal)">⚙️ 설정</button>
+  </div>
+</div>
 
 <!-- 책 추가/수정 모달 -->
 <div id="addModal" class="modal-back hidden">
@@ -936,13 +964,57 @@ function extractDominantColor(url){
 }
 
 /* ---------------- 탭 전환 ---------------- */
+const VIEW_LABELS = {shelf:'책장', calendar:'캘린더', stats:'통계'};
 function switchView(view){
   currentView=view;
   ['Shelf','Calendar','Stats'].forEach(v=>{
-    document.getElementById('tab'+v).classList.toggle('active', view===v.toLowerCase());
     document.getElementById(v.toLowerCase()+'View').classList.toggle('hidden', view!==v.toLowerCase());
   });
+  document.getElementById('topbarTitle').textContent = VIEW_LABELS[view] || '';
+  renderDrawerActiveState();
   render();
+}
+
+/* ---------------- 왼쪽 슬라이드 사이드 메뉴 ---------------- */
+function renderDrawerActiveState(){
+  document.querySelectorAll('#sideDrawer .drawer-item[data-view]').forEach(btn=>{
+    btn.classList.toggle('active', btn.dataset.view===currentView);
+  });
+}
+function drawerEscHandler(e){ if(e.key==='Escape') closeDrawer(); }
+function openDrawer(){
+  renderDrawerActiveState();
+  document.getElementById('sideDrawer').classList.add('open');
+  document.getElementById('drawerBackdrop').classList.remove('hidden');
+  lockBodyScroll();
+  document.addEventListener('keydown', drawerEscHandler);
+}
+function closeDrawer(){
+  document.getElementById('sideDrawer').classList.remove('open');
+  document.getElementById('drawerBackdrop').classList.add('hidden');
+  unlockBodyScroll();
+  document.removeEventListener('keydown', drawerEscHandler);
+}
+function drawerSwitchView(view){
+  switchView(view);
+  closeDrawer();
+}
+// 다른 메뉴(설정/인용문 모아보기/내 리뷰 모아보기)는 전부 모달이라 드로어를 먼저
+// 닫고 그 모달 함수를 그대로 호출하면 됨 - 새로 만들 필요 없이 기존 함수 재사용
+function drawerAction(fn){
+  closeDrawer();
+  fn();
+}
+// 위시리스트는 전용 화면이 아니라 책장 탭 안 접이식 섹션이라, 책장으로 이동 후
+// 접혀있으면 펼치고 그 섹션으로 스크롤함(toggleWishlistSection이 이미 다시 그려주므로
+// 렌더링이 끝난 다음 프레임에 스크롤함)
+function drawerOpenWishlist(){
+  switchView('shelf');
+  if(!wishlistSectionOpen) toggleWishlistSection();
+  closeDrawer();
+  requestAnimationFrame(()=>{
+    document.querySelector('.wishlist-section')?.scrollIntoView({behavior:'smooth', block:'start'});
+  });
 }
 
 /* ---------------- 타이틀 편집 ---------------- */
@@ -968,7 +1040,9 @@ function toggleShelfLayout(){
 function getWishLayout(){ return localStorage.getItem('wish-layout') || 'list'; }
 function setWishLayout(v){
   localStorage.setItem('wish-layout', v);
-  if(currentView==='wishlist') renderWishlist();
+  // 위시리스트가 전용 탭에서 책장 탭 안 접이식 섹션으로 바뀌어서, 지금 책장 탭이고
+  // 그 섹션이 펼쳐져 있을 때만 다시 그리면 됨(접혀있으면 다음에 펼칠 때 알아서 반영됨)
+  if(currentView==='shelf' && wishlistSectionOpen) renderWishlist();
 }
 function toggleWishLayout(){
   setWishLayout(getWishLayout()==='list' ? 'case' : 'list');
