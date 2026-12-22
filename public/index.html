@@ -78,9 +78,11 @@
   .topbar-btn:active{ background:var(--accent-soft); color:var(--accent-dark); }
   .topbar-title{ font-size:15px; font-weight:800; color:var(--text); }
 
-  /* 왼쪽 슬라이드 사이드 메뉴 */
-  .drawer-backdrop{ position:fixed; inset:0; background:rgba(24,24,27,0.4); z-index:90; }
-  .side-drawer{ position:fixed; top:0; bottom:0; left:0; width:min(84vw, 320px); background:var(--surface); z-index:91; display:flex; flex-direction:column; box-shadow:2px 0 24px rgba(0,0,0,0.15); transform:translateX(-100%); transition:transform 0.26s cubic-bezier(.2,.8,.2,1); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  /* 왼쪽 슬라이드 사이드 메뉴 - position:fixed 레이어를 백드롭 하나로 두고
+     드로어는 그 안의 플렉스 자식으로 둠(겹친 두 개의 fixed 레이어가 노치
+     컴포지팅을 혼동시키는 문제를 피하려고) */
+  .drawer-backdrop{ position:fixed; inset:0; background:rgba(24,24,27,0.4); z-index:90; display:flex; align-items:stretch; justify-content:flex-start; }
+  .side-drawer{ position:relative; width:min(84vw, 320px); flex-shrink:0; background:var(--surface); display:flex; flex-direction:column; box-shadow:2px 0 24px rgba(0,0,0,0.15); transform:translateX(-100%); transition:transform 0.26s cubic-bezier(.2,.8,.2,1); padding-bottom:env(safe-area-inset-bottom, 0px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .side-drawer.open{ transform:translateX(0); }
   /* 노치 안전영역을 position:fixed 요소의 padding으로만 두면 iOS Safari가 그
      부분을 자기 배경(backdrop의 반투명 회색)이 비치게 그리는 경우가 있어서,
@@ -495,8 +497,8 @@
 </div>
 
 <!-- 왼쪽 슬라이드 사이드 메뉴 -->
-<div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="closeDrawer()"></div>
-<div id="sideDrawer" class="side-drawer hidden">
+<div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="closeDrawer()">
+<div id="sideDrawer" class="side-drawer" onclick="event.stopPropagation()">
   <div class="drawer-safe-top"></div>
   <div class="drawer-top">
     <div>
@@ -520,6 +522,7 @@
   <div class="drawer-bottom">
     <button type="button" class="drawer-item" onclick="drawerAction(openTitleModal)">⚙️ 설정</button>
   </div>
+</div>
 </div>
 
 <!-- 책 추가/수정 모달 -->
@@ -1017,28 +1020,28 @@ let drawerHideTimer = null;
 function openDrawer(){
   renderDrawerActiveState();
   clearTimeout(drawerHideTimer);
+  const backdrop = document.getElementById('drawerBackdrop');
   const drawer = document.getElementById('sideDrawer');
-  // 닫힌 동안에도 position:fixed + env(safe-area-inset-top) 패딩을 가진 채로
-  // 화면 밖에 계속 떠 있으면(transform만으로 숨김) iOS Safari가 노치 영역
-  // 컴포지팅을 혼동해서 회색이 눌어붙는 문제가 있었음 - 열 때는 hidden부터
-  // 떼어내고 리플로우를 강제한 다음에 슬라이드 트랜지션(open)을 걸어줌
-  drawer.classList.remove('hidden');
+  // 백드롭(position:fixed, inset:0)과 드로어(또 다른 position:fixed)가 따로
+  // 떠 있으면 iOS Safari가 노치 영역 컴포지팅을 혼동해서 회색이 눌어붙는
+  // 문제가 있었음 - 드로어를 백드롭의 자식으로 두고(실제 fixed 레이어는
+  // 백드롭 하나만) 플렉스로 배치해서 이 문제를 구조적으로 피함
+  backdrop.classList.remove('hidden');
   void drawer.offsetWidth;
   drawer.classList.add('open');
-  document.getElementById('drawerBackdrop').classList.remove('hidden');
   lockBodyScroll();
   document.addEventListener('keydown', drawerEscHandler);
 }
 function closeDrawer(){
-  const drawer = document.getElementById('sideDrawer');
-  drawer.classList.remove('open');
-  document.getElementById('drawerBackdrop').classList.add('hidden');
+  const backdrop = document.getElementById('drawerBackdrop');
+  document.getElementById('sideDrawer').classList.remove('open');
   unlockBodyScroll();
   document.removeEventListener('keydown', drawerEscHandler);
   forceRepaintTop();
-  // 슬라이드 아웃 트랜지션(0.26s)이 끝난 뒤에 완전히 렌더 트리에서 빼줌
+  // 슬라이드 아웃 트랜지션(0.26s)이 끝난 뒤에 백드롭(과 그 자식인 드로어)을
+  // 완전히 렌더 트리에서 빼줌
   clearTimeout(drawerHideTimer);
-  drawerHideTimer = setTimeout(()=>{ drawer.classList.add('hidden'); }, 280);
+  drawerHideTimer = setTimeout(()=>{ backdrop.classList.add('hidden'); }, 280);
 }
 function forceRepaintTop(){
   // 드로어 백드롭(전체 화면 반투명 오버레이)을 닫아도 iOS Safari가 노치 영역을
