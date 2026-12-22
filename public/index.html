@@ -351,6 +351,13 @@
   .quote-photo-preview img{ display:block; width:100%; max-height:280px; object-fit:contain; border-radius:6px; background:#000; }
   .quote-photo-hint{ font-size:11px; color:var(--text-muted); text-align:center; margin-top:6px; }
   .quote-photo-close{ width:100%; margin-top:6px; background:none; border:none; color:var(--text-muted); font-size:12px; font-weight:600; cursor:pointer; padding:4px 0; }
+  .quote-photo-extract{ width:100%; margin-top:6px; background:var(--accent); border:none; color:#fff; font-size:13px; font-weight:700; cursor:pointer; padding:9px 0; border-radius:8px; }
+  .quote-photo-extract:disabled{ opacity:0.6; }
+  .extract-sentence-card{ display:flex; gap:10px; align-items:flex-start; padding:12px; border:1.5px solid var(--border-2); border-radius:10px; margin-bottom:8px; cursor:pointer; }
+  .extract-sentence-card.on{ border-color:var(--accent); background:var(--accent-soft); }
+  .extract-check{ flex-shrink:0; width:20px; height:20px; border-radius:50%; border:1.5px solid var(--border-2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--accent); background:var(--bg); }
+  .extract-sentence-card.on .extract-check{ border-color:var(--accent); background:var(--accent); color:#fff; }
+  .extract-text{ font-size:14px; line-height:1.5; color:var(--text); }
   .quote-page-row input{ flex:1; min-width:0; }
   .p-insert-btn{ flex-shrink:0; width:26px; height:26px; border-radius:6px; border:1px solid var(--border-2); background:var(--surface); color:var(--text-muted); font-size:12px; font-weight:700; font-style:italic; cursor:pointer; padding:0; }
   .quote-entry textarea{ width:100%; border:none; background:transparent; font-size:14px; color:var(--text); padding:0; outline:none; resize:none; overflow:hidden; min-height:60px; font-family:'Inter',sans-serif; line-height:1.5; -webkit-appearance:none; appearance:none; }
@@ -395,6 +402,7 @@
   #clearSpineBtn{ margin-top:10px; }
 
   .settings-row{ display:flex; gap:8px; margin-top:6px; }
+  .settings-hint{ font-size:12px; color:var(--text-muted); line-height:1.5; margin-bottom:8px; }
   .sync-card{ background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:14px; }
   .sync-card .row{ display:flex; align-items:center; gap:10px; }
   .sync-card .avatar{ width:34px; height:34px; border-radius:50%; background:var(--accent-soft); flex-shrink:0; object-fit:cover; }
@@ -557,6 +565,16 @@
     </div>
 
     <div class="card-divider"></div>
+    <div class="field"><label>📷 사진에서 문장 가져오기 (선택)</label></div>
+    <div class="settings-hint">Gemini API 키를 넣어두면, 사진 속 문장을 자동으로 추출하고 OCR 오타·띄어쓰기까지 고쳐서 가져올 수 있어요. 키는 이 브라우저에만 저장되고 서버로는 전송되지 않아요. 키가 없으면 지금처럼 사진 미리보기 + 직접 붙여넣기로 동작해요.</div>
+    <div class="field"><label>Gemini API 키</label><input id="geminiKeyInput" type="password" placeholder="AI Studio에서 발급받은 키" autocomplete="off"></div>
+    <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-2.5-flash"></div>
+    <div class="btn-row">
+      <button class="btn-delete" onclick="clearGeminiKey()">키 지우기</button>
+      <button class="btn-add" onclick="saveGeminiSettings()">저장하기</button>
+    </div>
+
+    <div class="card-divider"></div>
     <div class="field"><label>데이터 백업</label></div>
     <div class="settings-row">
       <button class="btn-secondary" onclick="exportData()">⬇ 내보내기</button>
@@ -584,6 +602,25 @@
     <div class="card-body">
       <div class="card-divider"></div>
       <div id="bookInfoContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 사진에서 자동 추출한 문장 고르기 모달 -->
+<div id="quoteExtractModal" class="modal-back hidden">
+  <div class="card">
+    <div class="card-top">
+      <div><div class="ct">문장 고르기</div><div class="cs">추가할 문장을 탭해서 선택하세요(오타·띄어쓰기는 자동 교정됨)</div></div>
+      <button class="card-close" onclick="closeQuoteExtractModal()">&times;</button>
+    </div>
+    <div class="card-body">
+      <div class="card-divider"></div>
+      <div id="quoteExtractContent"></div>
+    </div>
+    <div class="card-footer">
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn-add" onclick="addSelectedExtractedQuotes()">선택한 문장 추가하기</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1029,6 +1066,7 @@ function openTitleModal(){
   renderSyncArea();
   renderStackStylePicker();
   renderThemePicker();
+  loadGeminiSettingsIntoForm();
 }
 function closeTitleModal(){ document.getElementById('titleModal').classList.add('hidden'); unlockBodyScroll(); }
 function saveTitle(){
@@ -1270,13 +1308,42 @@ function updateQuote(i, field, val){ if(currentQuotes[i]) currentQuotes[i][field
 // 열 필요 없음). 사진 1장을 여러 문구에 돌려가며 쓸 수 있도록 문구별이 아니라
 // 문구 목록 전체에 공용으로 하나만 둠. 사진 자체는 저장하지 않고 화면에 잠깐
 // 띄워두는 용도일 뿐임
+// Gemini API 키/모델명은 이 브라우저의 localStorage에만 저장함(서버·git 어디로도 전송 안 됨).
+// 키가 없으면 extractQuotesFromPhoto()를 아예 노출하지 않고 기존 미리보기+직접 붙여넣기로만 동작함
+function getGeminiApiKey(){ try{ return (localStorage.getItem('gemini_api_key')||'').trim(); }catch(e){ return ''; } }
+function getGeminiModel(){ try{ return (localStorage.getItem('gemini_model')||'').trim() || 'gemini-2.5-flash'; }catch(e){ return 'gemini-2.5-flash'; } }
+function loadGeminiSettingsIntoForm(){
+  const keyEl = document.getElementById('geminiKeyInput');
+  const modelEl = document.getElementById('geminiModelInput');
+  if(keyEl) keyEl.value = getGeminiApiKey();
+  if(modelEl) modelEl.value = getGeminiModel();
+}
+function saveGeminiSettings(){
+  const key = document.getElementById('geminiKeyInput').value.trim();
+  const model = document.getElementById('geminiModelInput').value.trim() || 'gemini-2.5-flash';
+  try{
+    if(key) localStorage.setItem('gemini_api_key', key); else localStorage.removeItem('gemini_api_key');
+    localStorage.setItem('gemini_model', model);
+  }catch(e){}
+  alert('저장했어요!');
+  renderQuotePhotoPreview();
+}
+function clearGeminiKey(){
+  try{ localStorage.removeItem('gemini_api_key'); }catch(e){}
+  const keyEl = document.getElementById('geminiKeyInput');
+  if(keyEl) keyEl.value = '';
+  alert('키를 지웠어요.');
+  renderQuotePhotoPreview();
+}
 function renderQuotePhotoPreview(){
   const el = document.getElementById('quotePhotoPreviewArea');
   if(!el) return;
+  const hasKey = !!getGeminiApiKey();
   el.innerHTML = quotePhotoPreview ? `
     <div class="quote-photo-preview">
       <img src="${quotePhotoPreview}" alt="인용문 사진">
       <div class="quote-photo-hint">사진을 길게 눌러 텍스트 선택 → 복사 → 원하는 문구 칸에 붙여넣기</div>
+      ${hasKey ? `<button type="button" class="quote-photo-extract" id="quoteExtractBtn" onclick="extractQuotesFromPhoto()">✨ 자동으로 문장 뽑기</button>` : ''}
       <button type="button" class="quote-photo-close" onclick="closeQuotePhoto()">✕ 사진 닫기</button>
     </div>` : '';
 }
@@ -1289,6 +1356,81 @@ function onQuotePhotoSelected(e){
   e.target.value = ''; // 같은 사진을 다시 선택해도 change가 나도록
 }
 function closeQuotePhoto(){ quotePhotoPreview = null; renderQuotePhotoPreview(); }
+// 사진 속 문장을 Gemini Vision으로 추출 - 키가 있을 때만 노출되는 선택 기능. 서버를 거치지
+// 않고 브라우저에서 구글로 바로 호출하므로 우리 쪽엔 키가 전혀 남지 않음. 실패하면(네트워크
+// 오류, 키 문제 등) 기존 사진 미리보기+직접 붙여넣기 흐름이 그대로 남아있어 항상 대체 가능함
+let extractedSentences = [];
+let selectedExtractIdx = new Set();
+async function extractQuotesFromPhoto(){
+  const apiKey = getGeminiApiKey();
+  if(!apiKey || !quotePhotoPreview) return;
+  const btn = document.getElementById('quoteExtractBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '✨ 읽는 중...'; }
+  try{
+    const commaIdx = quotePhotoPreview.indexOf(',');
+    const header = quotePhotoPreview.slice(0, commaIdx);
+    const base64 = quotePhotoPreview.slice(commaIdx+1);
+    const mimeMatch = header.match(/data:(.*?);base64/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const model = getGeminiModel();
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: '이 사진은 책의 한 페이지입니다. 사진에 보이는 책 본문 문장을 그대로 추출하되, OCR 때문에 생기는 끊긴 줄바꿈이나 띄어쓰기 오류, 오타는 문맥에 맞게 자연스럽게 교정해주세요. 의미 단위 문장(또는 문단)으로 나눠서 문자열 배열로만 반환하세요. 표지/광고/책이 아닌 배경 등 본문이 아닌 글자는 제외하세요.' },
+            { inlineData: { mimeType, data: base64 } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: { type: 'ARRAY', items: { type: 'STRING' } }
+        }
+      })
+    });
+    if(!res.ok){
+      const errText = await res.text().catch(()=>'');
+      throw new Error('API 오류 ('+res.status+') '+errText.slice(0,200));
+    }
+    const data = await res.json();
+    const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+    if(!text) throw new Error('응답에서 문장을 찾지 못했어요');
+    const arr = JSON.parse(text);
+    extractedSentences = Array.isArray(arr) ? arr.filter(s=>typeof s==='string' && s.trim()) : [];
+    if(extractedSentences.length===0){ alert('문장을 찾지 못했어요. 더 선명한 사진으로 다시 시도해보세요.'); return; }
+    selectedExtractIdx = new Set(extractedSentences.map((_,i)=>i));
+    renderQuoteExtractModal();
+    document.getElementById('quoteExtractModal').classList.remove('hidden');
+  }catch(err){
+    console.error(err);
+    alert('자동으로 문장을 가져오지 못했어요 (' + err.message + ').\n사진을 길게 눌러 직접 텍스트를 선택해 붙여넣어주세요.');
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '✨ 자동으로 문장 뽑기'; }
+  }
+}
+function renderQuoteExtractModal(){
+  const el = document.getElementById('quoteExtractContent');
+  if(!el) return;
+  el.innerHTML = extractedSentences.map((s,i)=> `
+    <div class="extract-sentence-card ${selectedExtractIdx.has(i)?'on':''}" onclick="toggleExtractSentence(${i})">
+      <div class="extract-check">${selectedExtractIdx.has(i)?'✓':''}</div>
+      <div class="extract-text">${escapeHtml(s)}</div>
+    </div>
+  `).join('');
+}
+function toggleExtractSentence(i){
+  if(selectedExtractIdx.has(i)) selectedExtractIdx.delete(i); else selectedExtractIdx.add(i);
+  renderQuoteExtractModal();
+}
+function closeQuoteExtractModal(){ document.getElementById('quoteExtractModal').classList.add('hidden'); }
+function addSelectedExtractedQuotes(){
+  const chosen = extractedSentences.filter((_,i)=>selectedExtractIdx.has(i));
+  if(chosen.length===0){ alert('추가할 문장을 선택해주세요.'); return; }
+  chosen.forEach(text=> currentQuotes.push({ page:'', text, myThought:'' }));
+  closeQuoteExtractModal();
+  renderQuotesContainer();
+}
 // 글을 많이 쓸수록 칸이 늘어나도록 - 일단 auto로 줄였다가 실제 내용 높이(scrollHeight)만큼
 // 다시 늘림(줄였다 늘리지 않으면 글을 지웠을 때 칸이 줄지 않고 그대로 남아있게 됨)
 function autoGrowQuote(el){
