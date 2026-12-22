@@ -22,6 +22,19 @@ const YES24_API_KEY = process.env.YES24_API_KEY;
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
+// 외부 API가 응답을 안 주고 멈추면 요청이 영영 안 끝나버려서(결국 클라이언트도 멈춤)
+// 모든 외부 fetch에 공통 타임아웃을 둠 - 타임아웃 나면 평소 네트워크 오류와 동일하게
+// 처리되도록(각 호출부의 기존 catch에서 그대로 폴백) AbortError를 그냥 던짐
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // 책 검색 API (카카오 책검색)
 app.get('/api/search', async (req, res) => {
   const { query } = req.query;
@@ -38,7 +51,7 @@ app.get('/api/search', async (req, res) => {
 
   try {
     const url = `https://dapi.kakao.com/v3/search/book?query=${encodeURIComponent(query)}&size=20`;
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` }
     });
     const data = await response.json();
@@ -85,7 +98,7 @@ async function fetchYes24Pages(isbn) {
   if (!YES24_API_KEY) return { pages: null, reason: 'NO_API_KEY', raw: null };
   try {
     const url = `https://apis.yes24.com/v1/goods/itemDetail?searchType=ISBN13&query=${encodeURIComponent(isbn)}&detail=Y`;
-    const r = await fetch(url, { headers: { 'X-Api-Key': YES24_API_KEY } });
+    const r = await fetchWithTimeout(url, { headers: { 'X-Api-Key': YES24_API_KEY } });
     const json = await r.json();
     if (!json || json.success === false) return { pages: null, reason: 'API_NOT_SUCCESS', raw: json };
     const item = (json.data && json.data.items && json.data.items[0]) || null;
@@ -105,8 +118,10 @@ async function fetchYes24Pages(isbn) {
 app.get('/api/detail/:itemId', async (req, res) => {
   const isbn = req.params.itemId;
   // ?debug=1 을 붙이면 예스24/구글북스가 왜 실패했는지(원본 응답 포함) 같이 돌려줌 -
-  // 브라우저에서 /api/detail/{isbn}?debug=1 로 직접 열어서 확인하는 용도(임시 진단용)
-  const debug = req.query.debug === '1';
+  // 브라우저에서 /api/detail/{isbn}?debug=1 로 직접 열어서 확인하는 용도(임시 진단용).
+  // 원본 응답(raw)에 민감한 내용은 없지만 운영 환경에서까지 누구나 열어볼 수 있게 둘
+  // 이유는 없어서 NODE_ENV=production이면 무시함
+  const debug = req.query.debug === '1' && process.env.NODE_ENV !== 'production';
 
   const empty = {
     pages: 0, cover: '', isbn, publisher: '', categoryName: '',
@@ -131,7 +146,7 @@ app.get('/api/detail/:itemId', async (req, res) => {
   try {
     const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}&country=KR&key=${GOOGLE_BOOKS_API_KEY}`;
 
-    const response = await fetch(url);
+    const response = await fetchWithTimeout(url);
     const data = await response.json();
 
     if (data.error) {
@@ -199,14 +214,17 @@ async function getPlaceholderHash() {
   if (!placeholderHashPromise) {
     placeholderHashPromise = (async () => {
       try {
-        const res = await fetch('https://image.yes24.com/goods/999999999999/SIDE/XL');
-        if (!res.ok) return null;
+        const res = await fetchWithTimeout('https://image.yes24.com/goods/999999999999/SIDE/XL');
+        if (!res.ok) { placeholderHashPromise = null; return null; }
         const buf = await res.buffer();
         const hash = sha256(buf);
         console.log(`[yes24-spine] placeholder 기준 확보: ${buf.length} bytes, hash ${hash}`);
         return hash;
       } catch (e) {
         console.error('[yes24-spine] placeholder 기준 확보 실패:', e.message);
+        // null을 그대로 캐싱해버리면 한 번 실패(네트워크 끊김 등)로 끝이라 이후 요청도
+        // 전부 placeholderHash=null로 비교를 건너뛰게 됨 - 다음 요청에서 다시 시도하도록 리셋
+        placeholderHashPromise = null;
         return null;
       }
     })();
@@ -221,7 +239,9 @@ async function getPlaceholderHash() {
 async function analyzeBlankness(buf) {
   try {
     const img = await Jimp.read(buf);
-    const SAMPLE = 24;
+    // 32로 올려서(기존 24) 가늘게 들어간 제목 글씨/장식선 같은 디테일이 축소 과정에서
+    // 더 쉽게 뭉개져 사라지는 일을 줄임 - 흰 비율이 실제보다 더 높게 나오는 오판 원인 중 하나였음
+    const SAMPLE = 32;
     const small = img.clone().resize({ w: SAMPLE, h: SAMPLE });
     let white = 0, total = 0;
     small.scan(0, 0, small.bitmap.width, small.bitmap.height, function (x, y, idx) {
@@ -234,13 +254,21 @@ async function analyzeBlankness(buf) {
     return { decoded: false, error: e.message };
   }
 }
+// 예스24 안내 이미지는 정사각형에 가까운 캔버스 한가운데 작은 문구만 있는 모양이라
+// 거의 새하얌(흰 비율이 매우 높음). 반면 실제 책등 사진은 세로로 길쭉한데(width가
+// height보다 뚜렷이 작음), 흰색·아이보리 배경의 미니멀한 표지가 24px 축소 과정에서
+// 우연히 0.9를 넘기는 경우가 있었음 - 그래서 "진짜 책등처럼 길쭉한 비율"이면 더 엄격한
+// 기준(0.95)을, 그렇지 않은(안내 이미지일 가능성이 더 높은) 비율이면 기존 기준(0.9)을 적용함
 function isMostlyBlank(info) {
-  return !!(info && info.decoded && info.ratio !== null && info.ratio > 0.9);
+  if (!info || !info.decoded || info.ratio === null) return false;
+  const looksLikeSpineShape = info.width > 0 && info.height > 0 && info.width < info.height * 0.7;
+  const threshold = looksLikeSpineShape ? 0.95 : 0.9;
+  return info.ratio > threshold;
 }
 // debugInfo를 넘기면(디버깅용) 판정 근거(바이트 수/해시/흰색 비율 등)를 그 객체에 채워 넣음
 async function isLikelyRealSpineImage(url, debugInfo) {
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) { if (debugInfo) debugInfo.httpStatus = res.status; return false; }
     const buf = await res.buffer();
     const hash = sha256(buf);
@@ -262,20 +290,22 @@ async function isLikelyRealSpineImage(url, debugInfo) {
 
 // 예스24 책등(SIDE) 이미지 조회 - ISBN으로 먼저 찾고, 안 되면 제목+저자로 재검색해서 비슷한 책을 찾음
 app.get('/api/yes24-spine', async (req, res) => {
-  const { isbn, title, author, debug } = req.query;
+  const { isbn, title, author, debug: debugParam } = req.query;
+  // _debug와 동일하게 운영 환경에서는 진단 응답(원본 raw 포함)을 열어주지 않음
+  const debug = debugParam === '1' && process.env.NODE_ENV !== 'production';
   if (!isbn) return res.status(400).json({ error: 'isbn이 필요합니다.' });
   if (!YES24_API_KEY) return res.json({ spineUrl: null }); // 키 미설정 시 조용히 폴백(기존 표지 흐림 방식)
 
   try {
     const isbnUrl = `https://apis.yes24.com/v1/goods/itemList?query=${encodeURIComponent(isbn)}`;
-    const isbnResponse = await fetch(isbnUrl, { headers: { 'X-Api-Key': YES24_API_KEY } });
+    const isbnResponse = await fetchWithTimeout(isbnUrl, { headers: { 'X-Api-Key': YES24_API_KEY } });
     const isbnData = await isbnResponse.json();
     const isbnItems = (isbnData.data && isbnData.data.items) || [];
     let match = isbnItems.find(it => it.isbn13 === isbn) || null;
 
     if (!match && title) {
       const titleUrl = `https://apis.yes24.com/v1/goods/itemList?query=${encodeURIComponent(title)}`;
-      const titleResponse = await fetch(titleUrl, { headers: { 'X-Api-Key': YES24_API_KEY } });
+      const titleResponse = await fetchWithTimeout(titleUrl, { headers: { 'X-Api-Key': YES24_API_KEY } });
       const titleData = await titleResponse.json();
       const titleItems = (titleData.data && titleData.data.items) || [];
       match = pickBestYes24Match(titleItems, title, author);
@@ -308,16 +338,22 @@ app.get('/api/image-proxy', async (req, res) => {
     const isAllowed = allowedHosts.some(h => parsed.hostname === h) || parsed.hostname.endsWith('.aladin.co.kr') || parsed.hostname.endsWith('.yes24.com') || parsed.hostname.endsWith('.daumcdn.net') || parsed.hostname.endsWith('.kakaocdn.net');
     if (!isAllowed) return res.status(400).send('허용되지 않은 도메인입니다.');
 
-    const imgRes = await fetch(url);
+    const imgRes = await fetchWithTimeout(url);
     if (!imgRes.ok) return res.status(502).send('이미지를 가져올 수 없습니다.');
 
     res.set('Content-Type', imgRes.headers.get('content-type') || 'image/jpeg');
     res.set('Cache-Control', 'public, max-age=86400');
     res.set('Access-Control-Allow-Origin', '*');
+    // 헤더를 보낸 뒤(res.set 이후) 스트리밍 도중 끊기면 더 이상 try/catch로 못 잡으므로
+    // body 스트림 자체에 에러 핸들러를 달아서 응답을 정리함(안 달면 커넥션이 매달려 있을 수 있음)
+    imgRes.body.on('error', (err) => {
+      console.error('이미지 프록시 스트림 오류:', err.message);
+      res.destroy();
+    });
     imgRes.body.pipe(res);
   } catch (error) {
     console.error('이미지 프록시 오류:', error);
-    res.status(500).send('이미지 프록시 오류');
+    if (!res.headersSent) res.status(500).send('이미지 프록시 오류');
   }
 });
 

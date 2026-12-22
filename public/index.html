@@ -66,11 +66,22 @@
   .stats .num{ font-size:38px; font-weight:800; line-height:1; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
   .stats .label{ color:var(--text-muted); font-size:12px; margin-top:8px; font-weight:600; }
   .stats .height{ display:inline-flex; align-items:center; gap:5px; margin-top:12px; padding:6px 12px; background:var(--accent-soft); color:var(--accent-dark); border-radius:20px; font-size:12px; font-weight:700; }
+  /* 큰 숫자 박스 대신 쓰는 한 줄 요약 바 - 폭이 넘치면 줄바꿈 대신 가로 스크롤됨(상세
+     추이/평균 등은 통계 탭에서 확인) */
+  .stats-bar{ display:flex; align-items:center; gap:6px; white-space:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; font-size:12.5px; color:var(--text-muted); font-weight:600; margin-bottom:14px; padding-bottom:2px; }
+  .stats-bar::-webkit-scrollbar{ display:none; }
+  .stats-bar .sb-num{ font-size:15px; font-weight:800; color:var(--text); }
+  .stats-bar .sb-sep{ opacity:0.5; }
 
   .section-h{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
   .section-h .h{ font-size:11px; letter-spacing:0.03em; text-transform:uppercase; color:var(--text-muted); font-weight:700; }
   .icon-btn{ background:var(--bg); border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:20px; padding:6px 10px; font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; }
   .icon-btn:active{ background:var(--accent-soft); color:var(--accent-dark); }
+  /* 멈춤/위시리스트처럼 기본은 접어두는 섹션의 제목 겸 펼침 버튼 */
+  .section-toggle{ display:block; width:100%; text-align:left; background:none; border:none; padding:6px 0; font-size:12px; font-weight:700; color:var(--text-muted); cursor:pointer; }
+  /* 목록 헤더의 정렬 드롭다운 옆에 붙는 작은 별점-필터 토글 */
+  .list-unrated-toggle{ background:var(--bg); border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:20px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0; }
+  .list-unrated-toggle.on{ background:var(--accent-soft); color:var(--accent-dark); border-color:var(--accent); }
 
   /* 읽는 중 */
   .today-quote-card{ background:linear-gradient(135deg, var(--accent-soft), var(--bg)); border:1px solid var(--border-2); border-radius:14px; padding:16px; margin-bottom:22px; cursor:pointer; }
@@ -91,8 +102,10 @@
   .paused-card .cov, .paused-card .covph{ filter:grayscale(35%); }
   .paused-card .resume-btn{ margin-left:auto; background:var(--bg); border:1.5px solid var(--border-2); color:var(--text); border-radius:8px; padding:8px 12px; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0; }
 
-  /* 태그 필터 */
-  .tag-filters{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; }
+  /* 태그 필터 - 여러 줄로 쌓이지 않고 가로 스크롤 1줄을 유지함(책장 그림 바로 위로 옮김) */
+  .tag-filters{ display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; margin-bottom:14px; }
+  .tag-filters::-webkit-scrollbar{ display:none; }
+  .tag-filters > *{ flex-shrink:0; }
   /* 좁은 화면에서 버튼이 다 안 들어가면 줄바꿈 대신 가로 스크롤되게 함(두 줄로
      안 넘어가고 한 줄 유지) - 스크롤바는 안 보이게 숨김 */
   .period-row{ display:flex; flex-wrap:nowrap; gap:6px; margin-bottom:10px; align-items:center; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
@@ -306,6 +319,17 @@
   .card-top .cs{ font-size:12px; color:var(--text-muted); margin-top:4px; font-weight:500; }
   .card-close{ background:var(--bg); border:none; width:30px; height:30px; border-radius:8px; font-size:18px; color:var(--text-muted); cursor:pointer; flex-shrink:0; }
   .card-divider{ border-top:1px solid var(--border); margin:16px 0; }
+  /* 추가/수정 모달 안의 기본 정보 / 리뷰·문구 2탭 - 모달 스크롤을 줄이려고 분리함 */
+  .modal-tabs{ display:flex; gap:6px; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:4px; margin-bottom:16px; }
+  .modal-tab{ flex:1; background:none; border:none; color:var(--text-muted); font-size:13px; font-weight:700; padding:9px 8px; cursor:pointer; border-radius:9px; }
+  .modal-tab.active{ color:var(--text); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,0.04); }
+
+  /* 설정 모달의 자주 안 쓰는 섹션(화면 문구/Gemini 키/데이터 백업)은 접어두는 아코디언으로 */
+  .settings-accordion summary{ cursor:pointer; font-size:13px; font-weight:700; color:var(--text); padding:4px 0; list-style:none; }
+  .settings-accordion summary::-webkit-details-marker{ display:none; }
+  .settings-accordion summary::after{ content:'▸'; float:right; color:var(--text-muted); font-weight:400; }
+  .settings-accordion[open] summary::after{ content:'▾'; }
+  .settings-accordion > *:not(summary):first-of-type{ margin-top:12px; }
 
   .field{ margin-bottom:14px; }
   .field-row{ display:flex; gap:10px; align-items:flex-start; }
@@ -427,7 +451,7 @@
   <div class="header-row">
     <div>
       <h1 class="title" id="appTitle">독서기록</h1>
-      <p class="subtitle" id="appSubtitle">책을 검색하면 페이지 수를 자동으로 가져와요</p>
+      <p class="subtitle hidden" id="appSubtitle"></p>
     </div>
     <button class="header-menu" onclick="openTitleModal()" aria-label="설정">⋯</button>
   </div>
@@ -436,14 +460,12 @@
     <button class="tab active" id="tabShelf" onclick="switchView('shelf')">책장</button>
     <button class="tab" id="tabCalendar" onclick="switchView('calendar')">캘린더</button>
     <button class="tab" id="tabStats" onclick="switchView('stats')">통계</button>
-    <button class="tab" id="tabWishlist" onclick="switchView('wishlist')">위시리스트</button>
   </div>
 
   <div class="panel">
     <div id="shelfView"></div>
     <div id="calendarView" class="hidden"></div>
     <div id="statsView" class="hidden"></div>
-    <div id="wishlistView" class="hidden"></div>
   </div>
 </div>
 
@@ -458,6 +480,12 @@
     </div>
     <div class="card-body">
 
+    <div class="modal-tabs">
+      <button type="button" class="modal-tab active" id="modalTabBasicBtn" onclick="switchModalTab('basic')">기본 정보</button>
+      <button type="button" class="modal-tab" id="modalTabReviewBtn" onclick="switchModalTab('review')">리뷰·문구</button>
+    </div>
+
+    <div id="modalTabBasic">
     <div class="field">
       <label>상태</label>
       <div class="status-picker" id="statusPicker">
@@ -485,6 +513,7 @@
         <input id="titleInput" type="text" placeholder="검색해서 선택하거나 직접 입력">
         <button type="button" class="icon-sq-btn hidden" id="reSearchToggle" onclick="toggleSearchSection()" title="책 정보 다시 검색하기">🔍</button>
         <span id="bookInfoBtnWrap"></span>
+        <button type="button" class="icon-sq-btn hidden" id="clearSpineBtn" onclick="clearSpineImage()" title="책등 이미지 잘못됐어요 (표지로 대체)">🚫</button>
       </div>
     </div>
     <div class="field-row">
@@ -503,6 +532,10 @@
         <span class="bg">★★★★★</span><span class="fg" id="starFg">★★★★★</span>
       </div>
     </div>
+    <button class="btn-secondary hidden" id="finishBtn" onclick="finishReading()">📖 지금 완독으로 표시하기</button>
+    </div>
+
+    <div id="modalTabReview" class="hidden">
     <div class="field" id="reviewField"><label>한줄 리뷰</label><textarea id="reviewInput" placeholder="이 책에 대한 생각을 남겨보세요 (선택)"></textarea></div>
     <div class="field" id="quotesField">
       <label style="display:flex; align-items:center; justify-content:space-between">
@@ -517,9 +550,7 @@
         <button type="button" class="btn-secondary" id="sortPageBtn" onclick="sortQuotesByPage()">🔢 페이지순 정렬 (오름차순)</button>
       </div>
     </div>
-
-    <button class="btn-secondary hidden" id="finishBtn" onclick="finishReading()">📖 지금 완독으로 표시하기</button>
-    <button class="btn-secondary hidden" id="clearSpineBtn" onclick="clearSpineImage()">🚫 책등 이미지 잘못됐어요 (표지로 대체)</button>
+    </div>
     </div>
     <div class="card-footer">
       <div class="btn-row" style="margin-top:0">
@@ -538,13 +569,15 @@
       <button class="card-close" onclick="closeTitleModal()">&times;</button>
     </div>
     <div class="card-body">
-    <div class="card-divider"></div>
-    <div class="field"><label>제목</label><input id="titleEditInput" type="text" placeholder="독서기록"></div>
-    <div class="field"><label>부제목</label><input id="subtitleEditInput" type="text" placeholder="책을 검색하면 페이지 수를 자동으로 가져와요"></div>
-    <div class="btn-row">
-      <button class="btn-delete" onclick="resetTitle()">기본값으로</button>
-      <button class="btn-add" onclick="saveTitle()">저장하기</button>
-    </div>
+    <details class="settings-accordion">
+      <summary>화면 문구</summary>
+      <div class="field"><label>제목</label><input id="titleEditInput" type="text" placeholder="독서기록"></div>
+      <div class="field"><label>부제목</label><input id="subtitleEditInput" type="text" placeholder="책을 검색하면 페이지 수를 자동으로 가져와요"></div>
+      <div class="btn-row">
+        <button class="btn-delete" onclick="resetTitle()">기본값으로</button>
+        <button class="btn-add" onclick="saveTitle()">저장하기</button>
+      </div>
+    </details>
 
     <div class="card-divider"></div>
     <div class="field"><label>화면 테마</label>
@@ -565,25 +598,29 @@
     </div>
 
     <div class="card-divider"></div>
-    <div class="field"><label>📷 사진에서 문장 가져오기 (선택)</label></div>
-    <div class="settings-hint">Gemini API 키를 넣어두면, 사진 속 문장을 자동으로 추출하고 OCR 오타·띄어쓰기까지 고쳐서 가져올 수 있어요. 키는 이 브라우저에만 저장되고 서버로는 전송되지 않아요. 키가 없으면 지금처럼 사진 미리보기 + 직접 붙여넣기로 동작해요.</div>
-    <div class="field"><label>Gemini API 키</label><input id="geminiKeyInput" type="password" placeholder="AI Studio에서 발급받은 키" autocomplete="off"></div>
-    <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-2.5-flash"></div>
-    <div class="btn-row">
-      <button class="btn-delete" onclick="clearGeminiKey()">키 지우기</button>
-      <button class="btn-add" onclick="saveGeminiSettings()">저장하기</button>
-    </div>
+    <details class="settings-accordion">
+      <summary>📷 사진에서 문장 가져오기 (선택)</summary>
+      <div class="settings-hint">Gemini API 키를 넣어두면, 사진 속 문장을 자동으로 추출하고 OCR 오타·띄어쓰기까지 고쳐서 가져올 수 있어요. 키는 이 브라우저에만 저장되고 서버로는 전송되지 않아요. 키가 없으면 지금처럼 사진 미리보기 + 직접 붙여넣기로 동작해요.</div>
+      <div class="field"><label>Gemini API 키</label><input id="geminiKeyInput" type="password" placeholder="AI Studio에서 발급받은 키" autocomplete="off"></div>
+      <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-2.5-flash"></div>
+      <div class="btn-row">
+        <button class="btn-delete" onclick="clearGeminiKey()">키 지우기</button>
+        <button class="btn-add" onclick="saveGeminiSettings()">저장하기</button>
+      </div>
+    </details>
 
     <div class="card-divider"></div>
-    <div class="field"><label>데이터 백업</label></div>
-    <div class="settings-row">
-      <button class="btn-secondary" onclick="exportData()">⬇ 내보내기</button>
-      <button class="btn-secondary" onclick="document.getElementById('importFile').click()">⬆ 가져오기</button>
-    </div>
-    <input type="file" id="importFile" accept="application/json" class="hidden" onchange="importData(event)">
-    <div class="settings-row" style="margin-top:8px">
-      <button class="btn-secondary" onclick="exportBookmoryXlsx()">📊 책꽂힘용 엑셀데이터 내보내기</button>
-    </div>
+    <details class="settings-accordion">
+      <summary>데이터 백업</summary>
+      <div class="settings-row">
+        <button class="btn-secondary" onclick="exportData()">⬇ 내보내기</button>
+        <button class="btn-secondary" onclick="document.getElementById('importFile').click()">⬆ 가져오기</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" class="hidden" onchange="importData(event)">
+      <div class="settings-row" style="margin-top:8px">
+        <button class="btn-secondary" onclick="exportBookmoryXlsx()">📊 책꽂힘용 엑셀데이터 내보내기</button>
+      </div>
+    </details>
 
     <div class="card-divider"></div>
     <div class="field"><label>클라우드 동기화</label></div>
@@ -740,7 +777,7 @@ let startDateManuallyEdited = false;
 let activeTags = [];
 
 const DEFAULT_TITLE = '독서기록';
-const DEFAULT_SUBTITLE = '책을 검색하면 페이지 수를 자동으로 가져와요';
+const DEFAULT_SUBTITLE = '';
 const PALETTE = ['#5b5bd6','#e0748c','#3fa88a','#e8a23f','#4a90d9','#9b6fd6','#e0645a','#3fb5b5'];
 // 인용구/내 생각 개수 뱃지 아이콘 - 유니코드 기호(연필/봉투 등)는 폰트마다 크기와
 // 스타일(이모지냐 텍스트냐)이 제각각이라 둘을 나란히 쓰면 크기가 안 맞아 보였음.
@@ -901,7 +938,7 @@ function extractDominantColor(url){
 /* ---------------- 탭 전환 ---------------- */
 function switchView(view){
   currentView=view;
-  ['Shelf','Calendar','Stats','Wishlist'].forEach(v=>{
+  ['Shelf','Calendar','Stats'].forEach(v=>{
     document.getElementById('tab'+v).classList.toggle('active', view===v.toLowerCase());
     document.getElementById(v.toLowerCase()+'View').classList.toggle('hidden', view!==v.toLowerCase());
   });
@@ -911,7 +948,10 @@ function switchView(view){
 /* ---------------- 타이틀 편집 ---------------- */
 function applyTitleFromStorage(){
   document.getElementById('appTitle').textContent = localStorage.getItem('app-title') || DEFAULT_TITLE;
-  document.getElementById('appSubtitle').textContent = localStorage.getItem('app-subtitle') || DEFAULT_SUBTITLE;
+  const subtitle = (localStorage.getItem('app-subtitle') || DEFAULT_SUBTITLE || '').trim();
+  const subtitleEl = document.getElementById('appSubtitle');
+  subtitleEl.textContent = subtitle;
+  subtitleEl.classList.toggle('hidden', !subtitle);
 }
 // 책장 배치 방식 - 'stack'(세워서 나란히 놓은 걸 통째로 돌려 눕힌 모습) / 'case'(실제 책장에 여러 단으로 꽂은 모습)
 function getShelfLayout(){ return localStorage.getItem('shelf-layout') || 'stack'; }
@@ -1693,6 +1733,15 @@ function toggleBookExpand(id, event){
   renderShelf();
 }
 
+// 기본 정보 / 리뷰·문구 2탭 전환 - 모달을 열 때마다 기본 정보 탭으로 리셋됨(openAddModal/openEditModal)
+let modalTab = 'basic';
+function switchModalTab(t){
+  modalTab = t;
+  document.getElementById('modalTabBasicBtn').classList.toggle('active', t==='basic');
+  document.getElementById('modalTabReviewBtn').classList.toggle('active', t==='review');
+  document.getElementById('modalTabBasic').classList.toggle('hidden', t!=='basic');
+  document.getElementById('modalTabReview').classList.toggle('hidden', t!=='review');
+}
 function setStatus(s){
   currentStatus = s;
   document.querySelectorAll('#statusPicker button').forEach(btn=> btn.classList.toggle('on', btn.dataset.s===s));
@@ -1708,6 +1757,11 @@ function setStatus(s){
   document.getElementById('ratingField').style.display = showRatingReview;
   document.getElementById('reviewField').style.display = showRatingReview;
   document.getElementById('quotesField').style.display = showQuotes;
+  // 리뷰·문구 탭에 보여줄 내용이 아예 없는 상태(위시리스트)면 탭 버튼 자체를 숨기고,
+  // 마침 그 탭을 보고 있었다면 기본 정보 탭으로 돌려보냄
+  const reviewTabRelevant = showRatingReview==='' || showQuotes==='';
+  document.getElementById('modalTabReviewBtn').classList.toggle('hidden', !reviewTabRelevant);
+  if(!reviewTabRelevant && modalTab==='review') switchModalTab('basic');
   // 위시리스트일 때도 페이지 수 입력칸을 계속 보이게 함 - 검색으로 자동으로 가져온
   // 페이지 수를 확인/수정할 수 있고, 자동으로 못 찾은 경우 직접 입력해둘 수 있어서
   // 나중에 "읽기 시작 → 완독"으로 넘어갈 때 페이지 수를 다시 입력할 필요가 없어짐
@@ -1760,6 +1814,7 @@ function resetModalFields(){
 }
 
 function openAddModal(defaultStatus){
+  switchModalTab('basic');
   editingId=null; selectedCover=null; selectedDepthMm=null; selectedSpineMm=null; currentRating=0;
   selectedAuthor=''; selectedAladinItemId=null; selectedExtraInfo=null;
   currentQuotes=[]; quotePhotoPreview=null; renderQuotePhotoPreview();
@@ -1780,7 +1835,7 @@ function openAddModal(defaultStatus){
   renderStars();
   renderQuotesContainer();
   renderBookInfoButton();
-  setStatus(defaultStatus || (currentView==='wishlist' ? 'wishlist' : 'completed'));
+  setStatus(defaultStatus || 'completed');
   document.getElementById('addModal').classList.remove('hidden');
   lockBodyScroll();
   setTimeout(()=>document.getElementById('searchInput').focus(),50);
@@ -1803,6 +1858,7 @@ function autoFillStartDate(){
 function openEditModal(id){
   const book = books.find(b=>b.id===id);
   if(!book) return;
+  switchModalTab('basic');
   editingId=id; selectedCover=book.cover||null; selectedDepthMm=book.depthMm||null; selectedSpineMm=book.spineMm||null;
   selectedSpineImage=book.spineImage||null; spineImageLoaded=book.spineImage!==undefined;
   currentRating=book.rating||0;
@@ -2150,7 +2206,6 @@ function render(){
   if(currentView==='shelf') renderShelf();
   else if(currentView==='calendar') renderCalendar();
   else if(currentView==='stats') renderStats();
-  else if(currentView==='wishlist') renderWishlist();
 }
 
 function allTags(list){
@@ -2161,6 +2216,10 @@ function allTags(list){
 
 /* ---------------- 책장 (책쌓기) ---------------- */
 let periodYear = 'all', periodMonth = 'all', bookListSort = 'recent', showUnratedOnly = false;
+// 멈춘 책/위시리스트는 기본은 접어두고(화면을 덜 차지하게), 눌렀을 때만 펼쳐 보임
+let pausedSectionOpen = false, wishlistSectionOpen = false;
+function togglePausedSection(){ pausedSectionOpen = !pausedSectionOpen; renderShelf(); }
+function toggleWishlistSection(){ wishlistSectionOpen = !wishlistSectionOpen; renderShelf(); if(wishlistSectionOpen) renderWishlist(); }
 function toggleUnratedOnly(){ showUnratedOnly = !showUnratedOnly; renderShelf(); }
 
 function getAvailableYears(list){
@@ -2297,19 +2356,30 @@ function renderShelf(){
   }
 
   if(paused.length>0){
-    html += `<div class="reading-list paused-list"><div class="section-h"><div class="h">멈춤</div></div>`;
-    paused.forEach(book=>{
-      html += `<div class="reading-card paused-card">
-        ${book.cover?`<img class="cov" src="${book.cover}" loading="lazy" onclick="openEditModal(${book.id})"/>`:`<div class="covph" style="background:${book.color}" onclick="openEditModal(${book.id})"></div>`}
-        <div style="flex:1;min-width:0">
-          <div class="rt" onclick="openEditModal(${book.id})">${book.title}</div>
-          <div class="rd">${book.startDate?`${book.startDate}부터`:''} ${book.pages?`· ${book.pages}p`:''}</div>
-        </div>
-        <button class="resume-btn" onclick="openEditModal(${book.id}); setStatus('reading');">다시 읽기</button>
-      </div>`;
-    });
+    html += `<div class="reading-list paused-list">
+      <button type="button" class="section-toggle" onclick="togglePausedSection()">멈춤 (${paused.length}권) ${pausedSectionOpen?'▾':'▸'}</button>`;
+    if(pausedSectionOpen){
+      paused.forEach(book=>{
+        html += `<div class="reading-card paused-card">
+          ${book.cover?`<img class="cov" src="${book.cover}" loading="lazy" onclick="openEditModal(${book.id})"/>`:`<div class="covph" style="background:${book.color}" onclick="openEditModal(${book.id})"></div>`}
+          <div style="flex:1;min-width:0">
+            <div class="rt" onclick="openEditModal(${book.id})">${book.title}</div>
+            <div class="rd">${book.startDate?`${book.startDate}부터`:''} ${book.pages?`· ${book.pages}p`:''}</div>
+          </div>
+          <button class="resume-btn" onclick="openEditModal(${book.id}); setStatus('reading');">다시 읽기</button>
+        </div>`;
+      });
+    }
     html += `</div>`;
   }
+
+  // 전용 탭이던 위시리스트를 책장 탭 안 접이식 섹션으로 통합함 - renderWishlist()는
+  // 그대로 두고 이 안의 #wishlistView를 대상으로 채워 넣기만 함(펼쳤을 때만 호출)
+  const wishlist = books.filter(b=>b.status==='wishlist');
+  html += `<div class="reading-list wishlist-section">
+    <button type="button" class="section-toggle" onclick="toggleWishlistSection()">📌 위시리스트 (${wishlist.length}권) ${wishlistSectionOpen?'▾':'▸'}</button>
+    ${wishlistSectionOpen?`<div id="wishlistView"></div><button type="button" class="btn-secondary" style="margin-top:8px" onclick="openAddModal('wishlist')">+ 위시리스트에 추가</button>`:''}
+  </div>`;
 
   // 기간 선택 + 레이아웃 전환 + 공유 버튼을 한 줄에 - 전부 같은 알약 모양 버튼이라
   // (select도 커스텀 스타일로 통일함) 줄바꿈이 생겨도 어색해 보이지 않음
@@ -2329,11 +2399,24 @@ function renderShelf(){
   <button class="icon-btn" onclick="openShareStackCard(this)">📤</button>
   </div>`;
 
+  // 큰 숫자 박스 대신 기간 줄 바로 아래 한 줄 요약 바로 축소(상세 추이는 통계 탭에서 확인) -
+  // 가로로 길어지면 스크롤되게 해서 작은 화면에서도 줄바꿈 없이 한 줄을 유지함
   const hObjLabel = heightObjectLabel(totalPages, filtered.length);
-  html += `<div class="stats"><div class="num">${filtered.length.toLocaleString()}권</div><div class="label">읽은 책 · 총 ${totalPages.toLocaleString()}페이지</div>`;
-  if(hLabel) html += `<div class="height">📏 다 쌓으면 약 ${hLabel}</div>`;
-  if(hObjLabel) html += `<div style="font-size:12px;color:var(--text-muted);margin-top:8px;font-weight:500">${hObjLabel}</div>`;
-  html += `</div>`;
+  html += `<div class="stats-bar">
+    <span class="sb-num">${filtered.length.toLocaleString()}권</span>
+    <span class="sb-sep">·</span><span>총 ${totalPages.toLocaleString()}p</span>
+    ${hObjLabel?`<span class="sb-sep">·</span><span>${hObjLabel}</span>`:(hLabel?`<span class="sb-sep">·</span><span>📏 ${hLabel}</span>`:'')}
+  </div>`;
+
+  // 태그 필터를 책장 시각화 바로 위(목록보다도 앞)로 옮겨서 책장을 보기 전에 먼저
+  // 필터링할 수 있게 하고, 여러 줄로 쌓이지 않도록 가로 스크롤 1줄로 바꿈
+  if(tags.length>0){
+    html += `<div class="tag-filters">`;
+    tags.forEach(t=>{
+      html += `<button class="tag-chip ${activeTags.includes(t)?'on':''}" onclick="toggleTag('${t.replace(/'/g,"\\'")}')">#${t}</button>`;
+    });
+    html += `</div>`;
+  }
 
   html += `<div class="shelf-area">`;
   if(filtered.length===0){
@@ -2359,28 +2442,22 @@ function renderShelf(){
   }
   html += `</div>`;
 
-  if(tags.length>0){
-    html += `<div class="tag-filters" style="margin-top:16px">`;
-    tags.forEach(t=>{
-      html += `<button class="tag-chip ${activeTags.includes(t)?'on':''}" onclick="toggleTag('${t.replace(/'/g,"\\'")}')">#${t}</button>`;
-    });
-    html += `</div>`;
-  }
-
   if(filtered.length>0){
     const unratedCount = filtered.filter(b=>!b.rating).length;
     const listSource = showUnratedOnly ? filtered.filter(b=>!b.rating) : filtered;
     html += `<div class="booklist">
       <div class="section-h" style="margin-bottom:12px">
         <div class="h">읽은 책 목록</div>
-        <select class="period-select" onchange="setBookListSort(this.value)">
-          <option value="recent" ${bookListSort==='recent'?'selected':''}>최신순</option>
-          <option value="oldest" ${bookListSort==='oldest'?'selected':''}>오래된순</option>
-          <option value="title" ${bookListSort==='title'?'selected':''}>가나다순</option>
-          <option value="rating" ${bookListSort==='rating'?'selected':''}>별점순</option>
-        </select>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select class="period-select" onchange="setBookListSort(this.value)">
+            <option value="recent" ${bookListSort==='recent'?'selected':''}>최신순</option>
+            <option value="oldest" ${bookListSort==='oldest'?'selected':''}>오래된순</option>
+            <option value="title" ${bookListSort==='title'?'selected':''}>가나다순</option>
+            <option value="rating" ${bookListSort==='rating'?'selected':''}>별점순</option>
+          </select>
+          ${unratedCount>0?`<button type="button" class="list-unrated-toggle ${showUnratedOnly?'on':''}" onclick="toggleUnratedOnly()" title="별점 없는 책만">${showUnratedOnly?'★':'☆'}${unratedCount}</button>`:''}
+        </div>
       </div>
-      ${unratedCount>0?`<div style="margin:-4px 0 12px"><button type="button" class="qf-fav-filter ${showUnratedOnly?'on':''}" onclick="toggleUnratedOnly()">${showUnratedOnly?'★':'☆'} 별점 없는 책만 (${unratedCount})</button></div>`:''}
       ${listSource.length===0?`<div class="empty-shelf">별점 없는 책이 없어요.</div>`:''}`;
     sortedBookList(listSource).forEach(book=>{
       const hasQuotes = book.quotes && book.quotes.length>0;
@@ -2409,6 +2486,7 @@ function renderShelf(){
     html += `</div>`;
   }
   document.getElementById('shelfView').innerHTML = html;
+  if(wishlistSectionOpen) renderWishlist();
   if(shelfLayout!=='case') layoutLyingShelf();
 }
 
@@ -2455,10 +2533,12 @@ let shelfResizeTimer = null;
 window.addEventListener('resize', ()=>{
   clearTimeout(shelfResizeTimer);
   shelfResizeTimer = setTimeout(()=>{
-    // 책장에 꽂기 모드는 폭에 따라 단 높이/여백을 다시 계산해야 해서 통째로 다시 그림
-    if(currentView==='shelf' && getShelfLayout()==='case') renderShelf();
-    else if(currentView==='wishlist' && getWishLayout()==='case') renderWishlist();
-    else layoutLyingShelf();
+    // 책장에 꽂기 모드는 폭에 따라 단 높이/여백을 다시 계산해야 해서 통째로 다시 그림.
+    // 위시리스트도 이제 책장 탭 안 접이식 섹션이라 같은 조건으로 같이 다시 그려줌
+    if(currentView==='shelf'){
+      if(getShelfLayout()==='case' || (wishlistSectionOpen && getWishLayout()==='case')) renderShelf();
+      else layoutLyingShelf();
+    }
     if(currentView==='stats') mountRatingLines();
   }, 150);
 });
@@ -2912,9 +2992,12 @@ function renderWishlist(){
   const wishlist = books.filter(b=>b.status==='wishlist');
   const layout = getWishLayout();
 
-  let html = `<div class="section-h"><div class="h">위시리스트 · ${wishlist.length}권</div>
+  // 바깥 접이식 섹션 토글 버튼에 이미 "위시리스트 (N권)"이 나와있어서 여기선 제목을
+  // 다시 반복하지 않고 책장보기/목록보기 전환 버튼만 오른쪽에 둠
+  let html = wishlist.length>0 ? `<div class="section-h" style="margin-top:-4px">
+    <div></div>
     <button type="button" class="icon-btn" onclick="toggleWishLayout()">${layout==='list' ? '🗄️ 책장보기' : '📋 목록보기'}</button>
-  </div>`;
+  </div>` : '';
 
   if(wishlist.length===0){
     html += `<div class="empty-shelf">읽고 싶은 책을 미리 등록해보세요.<br/>오른쪽 아래 + 버튼으로 추가할 수 있어요.</div>`;
