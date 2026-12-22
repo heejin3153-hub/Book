@@ -19,7 +19,17 @@ const KAKAO_REST_API_KEY = process.env.KAKAO_REST_API_KEY;
 const GOOGLE_BOOKS_API_KEY = process.env.GOOGLE_BOOKS_API_KEY;
 const YES24_API_KEY = process.env.YES24_API_KEY;
 
-app.use(express.static(path.join(__dirname, 'public')));
+// index.html은 배포할 때마다 바뀌는데, 특히 iOS Safari(홈화면 웹앱 포함)가
+// 캐시를 꽤 오래 들고 있어서 새로 배포해도 새로고침해도 예전 화면이 계속
+// 보이는 경우가 있었음 - HTML은 매번 서버에 재검증하도록 강제함(304는 여전히
+// 빠르게 받으니 매번 전체를 다시 받는 건 아님)
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 app.use(express.json());
 
 // 외부 API가 응답을 안 주고 멈추면 요청이 영영 안 끝나버려서(결국 클라이언트도 멈춤)
