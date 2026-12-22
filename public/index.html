@@ -80,6 +80,12 @@
   .reading-card .rt{ font-size:13px; font-weight:700; cursor:pointer; }
   .reading-card .rd{ font-size:11px; color:var(--text-muted); margin-top:2px; }
   .reading-card .done-btn{ margin-left:auto; background:var(--green); color:#fff; border:none; border-radius:8px; padding:8px 12px; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0; }
+  .reading-card .pause-btn{ margin-left:auto; background:var(--bg); border:1px solid var(--border-2); color:var(--text-muted); border-radius:8px; padding:8px 10px; font-size:13px; cursor:pointer; flex-shrink:0; }
+  .reading-card .pause-btn + .done-btn{ margin-left:0; }
+  /* 멈춤 목록은 "읽는 중"보다 눈에 덜 띄도록 톤을 낮춤(표지도 살짝 흐리게) */
+  .paused-card{ opacity:0.72; }
+  .paused-card .cov, .paused-card .covph{ filter:grayscale(35%); }
+  .paused-card .resume-btn{ margin-left:auto; background:var(--bg); border:1.5px solid var(--border-2); color:var(--text); border-radius:8px; padding:8px 12px; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0; }
 
   /* 태그 필터 */
   .tag-filters{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; }
@@ -307,8 +313,8 @@
   .icon-sq-btn{ flex-shrink:0; width:44px; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); font-size:16px; cursor:pointer; box-sizing:border-box; padding:0; }
   #bookInfoBtnWrap{ display:flex; flex-shrink:0; }
 
-  .status-picker{ display:flex; gap:6px; }
-  .status-picker button{ flex:1; background:var(--bg); border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:10px; padding:11px 4px; font-size:13px; font-weight:700; cursor:pointer; }
+  .status-picker{ display:flex; flex-wrap:wrap; gap:6px; }
+  .status-picker button{ flex:1 1 calc(50% - 3px); background:var(--bg); border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:10px; padding:11px 4px; font-size:13px; font-weight:700; cursor:pointer; }
   .status-picker button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
 
   .search-row{ display:flex; gap:8px; align-items:flex-end; }
@@ -423,6 +429,7 @@
       <div class="status-picker" id="statusPicker">
         <button type="button" onclick="setStatus('completed')" data-s="completed">완독</button>
         <button type="button" onclick="setStatus('reading')" data-s="reading">읽는 중</button>
+        <button type="button" onclick="setStatus('paused')" data-s="paused">멈춤</button>
         <button type="button" onclick="setStatus('wishlist')" data-s="wishlist">위시리스트</button>
       </div>
     </div>
@@ -1055,7 +1062,7 @@ function safeNoteSheetName(title, used){
 }
 function exportBookmoryXlsx(){
   if(typeof XLSX==='undefined'){ alert('엑셀 내보내기 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.'); return; }
-  const STATUS_MAP = { completed:'다 읽었어요!', reading:'읽는 중', wishlist:'읽을 예정' };
+  const STATUS_MAP = { completed:'다 읽었어요!', reading:'읽는 중', paused:'멈춤', wishlist:'읽을 예정' };
   const header1 = ['책 정보','','','','','','','','','','','','','','','','1 회차 읽은 기록','','',''];
   const header2 = ['책 제목','저자','역자','일러스트레이터','나레이터','출판사','출판일','언어','ISBN','책 유형','전체 페이지 수','사용 중인 태그들','컬렉션','구매하고 싶은 책','다시 읽을 예정','읽기 상태','읽은 기간','별점','의견','읽은 시간'];
   const rows = [header1, header2];
@@ -1291,7 +1298,7 @@ function setStatus(s){
   const showStart = s!=='wishlist' ? '' : 'none';
   const showDate = s==='completed' ? '' : 'none';
   const showRatingReview = s==='completed' ? '' : 'none';
-  const showQuotes = (s==='completed' || s==='reading') ? '' : 'none';
+  const showQuotes = (s==='completed' || s==='reading' || s==='paused') ? '' : 'none';
   document.getElementById('startDateField').style.display = showStart;
   document.getElementById('dateField').style.display = showDate;
   document.getElementById('ratingField').style.display = showRatingReview;
@@ -1396,7 +1403,7 @@ function openEditModal(id){
   renderQuotesContainer();
   renderBookInfoButton();
   setStatus(book.status||'completed');
-  document.getElementById('finishBtn').classList.toggle('hidden', book.status!=='reading');
+  document.getElementById('finishBtn').classList.toggle('hidden', book.status!=='reading' && book.status!=='paused');
   document.getElementById('addModal').classList.remove('hidden');
   lockBodyScroll();
   // renderQuotesContainer()는 모달이 아직 숨겨진(display:none) 상태에서 호출돼서
@@ -1609,7 +1616,7 @@ async function saveBook(){
   const wishComment = document.getElementById('wishCommentInput').value.trim();
   // 문구 앞에 일부러 넣은 공백(들여쓰기 등)이 저장할 때 사라지지 않도록 text는 trim하지
   // 않음 - 완전히 빈 문구인지 판단할 때만(저장은 안 하고) trim해서 검사함
-  const quotes = (currentStatus==='completed' || currentStatus==='reading') ? currentQuotes.filter(q=>q.text && q.text.trim()).map(q=>({page:(q.page||'').trim(), text:q.text, myThought:(q.myThought||'').trim()})) : [];
+  const quotes = (currentStatus==='completed' || currentStatus==='reading' || currentStatus==='paused') ? currentQuotes.filter(q=>q.text && q.text.trim()).map(q=>({page:(q.page||'').trim(), text:q.text, myThought:(q.myThought||'').trim()})) : [];
 
   if(currentStatus==='completed' && !completedDate){ alert('완독 날짜를 입력해주세요!'); return; }
   if(currentStatus==='completed' && startDate && completedDate && new Date(startDate) > new Date(completedDate)){
@@ -1678,6 +1685,25 @@ async function markWishStart(id){
   const book = books.find(b=>b.id===id);
   if(!book) return;
   book.status='reading'; book.startDate = new Date().toISOString().split('T')[0];
+  saveBooksRaw();
+  await saveBookToCloud(book);
+  render();
+}
+
+// 읽는 중 책을 멈춤 상태로 - 시작일은 그대로 두되, 상태만 바꿔서 캘린더의
+// "읽는 중" 기간 표시(오늘까지 매일 표시)에서는 빠지게 함
+async function pauseReading(id){
+  const book = books.find(b=>b.id===id);
+  if(!book) return;
+  book.status='paused';
+  saveBooksRaw();
+  await saveBookToCloud(book);
+  render();
+}
+async function resumeReading(id){
+  const book = books.find(b=>b.id===id);
+  if(!book) return;
+  book.status='reading';
   saveBooksRaw();
   await saveBookToCloud(book);
   render();
@@ -1771,6 +1797,7 @@ function renderBookcaseHtml(sorted){
 function renderShelf(){
   const completed = books.filter(b=>b.status==='completed');
   const reading = books.filter(b=>b.status==='reading');
+  const paused = books.filter(b=>b.status==='paused');
   const periodFiltered = completed.filter(inPeriod);
   const tags = allTags(periodFiltered);
   const filtered = activeTags.length ? periodFiltered.filter(b=>(b.tags||[]).some(t=>activeTags.includes(t))) : periodFiltered;
@@ -1791,7 +1818,23 @@ function renderShelf(){
           <div class="rt" onclick="openEditModal(${book.id})">${book.title}</div>
           <div class="rd">${book.startDate?`${book.startDate}부터`:''} ${book.pages?`· ${book.pages}p`:''}</div>
         </div>
+        <button class="pause-btn" onclick="pauseReading(${book.id})" title="읽기 중단">⏸</button>
         <button class="done-btn" onclick="openEditModal(${book.id});finishReading();">완독</button>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  if(paused.length>0){
+    html += `<div class="reading-list paused-list"><div class="section-h"><div class="h">멈춤</div></div>`;
+    paused.forEach(book=>{
+      html += `<div class="reading-card paused-card">
+        ${book.cover?`<img class="cov" src="${book.cover}" loading="lazy" onclick="openEditModal(${book.id})"/>`:`<div class="covph" style="background:${book.color}" onclick="openEditModal(${book.id})"></div>`}
+        <div style="flex:1;min-width:0">
+          <div class="rt" onclick="openEditModal(${book.id})">${book.title}</div>
+          <div class="rd">${book.startDate?`${book.startDate}부터`:''} ${book.pages?`· ${book.pages}p`:''}</div>
+        </div>
+        <button class="resume-btn" onclick="resumeReading(${book.id})">다시 읽기</button>
       </div>`;
     });
     html += `</div>`;
@@ -2254,11 +2297,11 @@ function renderStats(){
   mountRatingLines();
 }
 
-// 인용문 전체 모아보기 - 완독/읽는 중인 책 중 인용문을 남긴 것만 최신순으로 모아서 보여줌
-// (인용문은 완독·읽는 중 책 둘 다에서 남길 수 있어서 완독일이 없는 책은 맨 뒤로)
+// 인용문 전체 모아보기 - 완독/읽는 중/멈춤 상태인 책 중 인용문을 남긴 것만 최신순으로 모아서 보여줌
+// (완독일이 없는 책은 시작일 기준으로, 그마저도 없으면 맨 뒤로)
 function openQuotesFeedView(){
   const list = books
-    .filter(b => (b.status==='completed' || b.status==='reading') && (b.quotes||[]).some(q=>q.text && q.text.trim()))
+    .filter(b => (b.status==='completed' || b.status==='reading' || b.status==='paused') && (b.quotes||[]).some(q=>q.text && q.text.trim()))
     .sort((a,b)=> (b.completedDate||b.startDate||'').localeCompare(a.completedDate||a.startDate||''));
   const totalQuotes = list.reduce((s,b)=> s + b.quotes.filter(q=>q.text && q.text.trim()).length, 0);
   document.getElementById('quotesFeedSubtitle').textContent = list.length ? `${list.length}권 · 문장 ${totalQuotes}개` : '남겨둔 문장들을 모아봐요';
