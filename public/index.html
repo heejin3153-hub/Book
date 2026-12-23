@@ -33,7 +33,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -46,6 +46,7 @@
     --danger:#e05252; --star:#f0ac1f; --green:#3fa88a;
     --radius:16px;
     --case-frame:#ded2ba; --case-board:#b89f78;
+    --review-card-bg:#f6f5fb; --quote-card-bg:#fdf9f0;
   }
   html[data-theme="dark"]{
     color-scheme: dark;
@@ -54,6 +55,7 @@
     --accent:#8080e8; --accent-soft:#26264a; --accent-dark:#a0a0f0;
     --danger:#f27272; --star:#f5bb45; --green:#57c397;
     --case-frame:#3a342a; --case-board:#241f18;
+    --review-card-bg:#20202e; --quote-card-bg:#211d17;
   }
   html[data-theme="light"]{ color-scheme: light; }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -354,9 +356,15 @@
   @media(min-width:640px){ .modal-back{ align-items:center; padding:20px; } }
   .card{ background:var(--surface); color:var(--text); width:100%; max-width:440px; border-radius:20px 20px 0 0; max-height:94vh; max-height:94dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.15); display:flex; flex-direction:column; overflow:hidden; touch-action:pan-y; }
   @media(min-width:640px){ .card{ border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,0.2); } }
+  /* 책 추가/수정 모달은 입력 항목이 많아 다른 모달보다 위로 더 시원하게 채움 */
+  #addModal .card{ height:92vh; height:92dvh; max-height:calc(100vh - env(safe-area-inset-top) - 16px); max-height:calc(100dvh - env(safe-area-inset-top) - 16px); }
+  @media(min-width:640px){ #addModal .card{ height:auto; max-height:94vh; max-height:94dvh; } }
   .card-top{ display:flex; justify-content:space-between; align-items:flex-start; padding:26px 18px 14px; flex-shrink:0; background:var(--surface); box-shadow:0 1px 0 var(--border); position:relative; z-index:2; cursor:grab; touch-action:none; }
   .card-top::before{ content:''; position:absolute; top:7px; left:50%; transform:translateX(-50%); width:36px; height:4px; border-radius:2px; background:var(--border-2); }
   @media(min-width:640px){ .card-top{ padding:26px 24px 16px; } }
+  /* 히어로 헤더가 들어가는 addModal은 상단 여백을 좀 더 줄임 */
+  #addModal .card-top{ padding:18px 14px 10px; }
+  @media(min-width:640px){ #addModal .card-top{ padding:20px 20px 12px; } }
   .card-body{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; padding:14px 18px 18px; }
   @media(min-width:640px){ .card-body{ padding:16px 24px 20px; } }
   .card-footer{ flex-shrink:0; padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--border); background:var(--surface); }
@@ -369,6 +377,20 @@
   .modal-tabs{ display:flex; gap:6px; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:4px; margin-bottom:16px; }
   .modal-tab{ flex:1; background:none; border:none; color:var(--text-muted); font-size:13px; font-weight:700; padding:9px 8px; cursor:pointer; border-radius:9px; }
   .modal-tab.active{ color:var(--text); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,0.04); }
+
+  /* 책 수정 모달 상단 히어로 헤더 - 추가 모드는 간단한 타이틀만, 수정 모드는 표지+제목+메타+별점 */
+  .modal-hero-wrap{ flex:1; min-width:0; }
+  .modal-hero-simple .ct{ font-size:19px; font-weight:800; letter-spacing:-0.01em; padding-top:4px; }
+  .modal-hero{ position:relative; overflow:hidden; border-radius:14px; }
+  .modal-hero-bg{ position:absolute; inset:0; background-size:cover; background-position:center; filter:blur(20px) saturate(1.3) brightness(0.92); transform:scale(1.35); opacity:0.5; z-index:0; }
+  .modal-hero-bg.no-cover{ background:linear-gradient(135deg, var(--accent-soft), var(--accent)); opacity:0.3; filter:none; transform:none; }
+  .modal-hero-content{ position:relative; z-index:1; display:flex; gap:12px; align-items:center; padding:6px; }
+  .modal-hero-cover, .modal-hero-cover-fallback{ width:64px; height:94px; border-radius:8px; flex-shrink:0; box-shadow:0 4px 14px rgba(0,0,0,0.25); object-fit:cover; background:var(--border-2); }
+  .modal-hero-cover-fallback{ display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; color:#fff; }
+  .modal-hero-info{ min-width:0; flex:1; }
+  .modal-hero-title{ font-size:16px; font-weight:800; color:var(--text); line-height:1.3; margin-bottom:5px; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .modal-hero-meta{ font-size:11.5px; color:var(--text-muted); font-weight:600; margin-bottom:4px; }
+  .modal-hero-rating{ font-size:12.5px; color:var(--star); font-weight:700; }
 
   /* 설정 모달의 자주 안 쓰는 섹션(화면 문구/Gemini 키/데이터 백업)은 접어두는 아코디언으로 */
   .settings-accordion summary{ cursor:pointer; font-size:13px; font-weight:700; color:var(--text); padding:4px 0; list-style:none; }
@@ -384,24 +406,33 @@
   .field label{ display:block; font-size:10.5px; letter-spacing:0.02em; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:6px; }
   .field-label-row{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
   .field-label-row label{ margin-bottom:0; }
-  .tag-fetch-btn{ background:none; border:none; padding:0; font-size:10.5px; letter-spacing:0.02em; font-weight:700; color:var(--accent); cursor:pointer; text-transform:none; }
-  .tag-fetch-btn:disabled{ color:var(--text-muted); cursor:default; }
+  .tag-fetch-btn{ background:var(--accent-soft); border:none; border-radius:20px; padding:4px 11px; font-size:10.5px; letter-spacing:0.02em; font-weight:700; color:var(--accent-dark); cursor:pointer; text-transform:none; }
+  .tag-fetch-btn:disabled{ background:var(--bg); color:var(--text-muted); cursor:default; }
   .field input, .field select{ width:100%; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); padding:12px; font-size:16px; color:var(--text); font-family:'Inter',sans-serif; outline:none; box-sizing:border-box; -webkit-appearance:none; appearance:none; text-align:center; }
   .field textarea{ width:100%; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); padding:12px; font-size:16px; color:var(--text); font-family:'Inter',sans-serif; outline:none; box-sizing:border-box; -webkit-appearance:none; appearance:none; }
   .field input[type="date"]{ min-width:0; padding:11px 10px; text-align:center; }
   #pagesInput, #tagsInput{ text-align:center; padding:9px; font-size:14px; }
   .field textarea{ resize:vertical; min-height:96px; font-size:14px; line-height:1.5; }
-  #reviewInput{ min-height:180px; }
+  /* 나의 리뷰(감상)는 연한 틴트 배경의 메모 카드로, 아래 인상 깊은 문구(인용구)와
+     확실히 구분되는 디자인을 줌 */
+  #reviewInput{ min-height:180px; background:var(--review-card-bg); border-color:transparent; line-height:1.65; }
+  #reviewInput:focus{ background:var(--review-card-bg); }
   .field input:focus, .field textarea:focus{ border-color:var(--accent); background:var(--surface); }
 
   /* 책 제목 옆에 다시검색/자세히보기를 큰 버튼 대신 작은 아이콘 버튼으로 나란히 둠 */
-  .title-row{ display:flex; gap:6px; }
+  .title-row{ display:flex; gap:6px; align-items:center; }
   .title-row input{ flex:1; min-width:0; }
-  .icon-sq-btn{ flex-shrink:0; width:44px; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); font-size:16px; cursor:pointer; box-sizing:border-box; padding:0; }
+  .icon-sq-btn{ flex-shrink:0; width:38px; height:38px; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); cursor:pointer; box-sizing:border-box; padding:0; display:flex; align-items:center; justify-content:center; color:var(--text-muted); }
+  .icon-sq-btn svg{ width:18px; height:18px; display:block; }
   #bookInfoBtnWrap{ display:flex; flex-shrink:0; }
+  .photo-add-btn{ display:flex; align-items:center; gap:5px; background:none; border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:20px; padding:5px 11px 5px 9px; font-size:11.5px; font-weight:700; cursor:pointer; text-transform:none; }
+  .photo-add-btn svg{ width:15px; height:15px; flex-shrink:0; }
 
   .status-picker{ display:flex; flex-wrap:wrap; gap:6px; }
   .status-picker button{ flex:1 1 calc(50% - 3px); background:var(--bg); border:1.5px solid var(--border-2); color:var(--text-muted); border-radius:10px; padding:11px 4px; font-size:13px; font-weight:700; cursor:pointer; }
+  /* 상태(완독/읽는 중/멈춤/위시리스트)는 4개라 2x2보다 1줄 슬림 세그먼트가 공간을 덜 씀 */
+  #statusPicker{ flex-wrap:nowrap; gap:4px; }
+  #statusPicker button{ flex:1 1 0; padding:9px 2px; font-size:11.5px; border-radius:9px; white-space:nowrap; }
   .status-picker button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
 
   .search-row{ display:flex; gap:8px; align-items:flex-end; }
@@ -417,10 +448,15 @@
   .no-result{ font-size:12.5px; color:var(--text-muted); padding:10px 2px; }
   .error-msg{ font-size:12.5px; color:var(--danger); background:rgba(224,82,82,0.08); padding:10px; border-radius:8px; }
 
-  .quote-entry{ background:var(--bg); border:1px solid var(--border-2); border-radius:10px; padding:10px; margin-bottom:8px; transition:background .3s, border-color .3s; }
-  .quote-entry.quote-jump-highlight{ border-color:var(--accent); background:var(--accent-soft); }
+  /* 인상 깊은 문구는 "종이책에서 발췌한 느낌"을 주도록 리뷰(메모 카드)와는 완전히
+     다른 디자인을 씀: 왼쪽 포인트 세로바 + 따옴표 장식 + 세리프 서체 */
+  .quote-entry{ position:relative; background:var(--quote-card-bg); border:none; border-left:3.5px solid var(--accent); border-radius:10px; padding:28px 14px 10px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,0.07); transition:background .3s, border-color .3s; }
+  .quote-entry::before{ content:'\201C'; position:absolute; top:-8px; left:12px; font-family:Georgia,'Times New Roman',serif; font-size:42px; font-weight:700; color:var(--accent); opacity:0.4; line-height:1; pointer-events:none; }
+  .quote-entry.quote-jump-highlight{ border-color:var(--accent-dark); background:var(--accent-soft); }
   .quote-entry input{ width:100%; border:none; background:transparent; font-size:12px; font-weight:600; color:var(--text-muted); padding:0; outline:none; }
-  .quote-page-row{ display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  /* 페이지/챕터 입력칸을 카드 우측 상단의 작은 알약 배지처럼 보이게 함(기능은 그대로 유지) */
+  .quote-page-row{ position:absolute; top:8px; right:10px; left:auto; display:flex; align-items:center; gap:3px; background:var(--surface); border:1px solid var(--border-2); border-radius:20px; padding:3px 3px 3px 10px; box-shadow:0 1px 3px rgba(0,0,0,0.08); z-index:1; margin-bottom:0; }
+  .quote-page-row input{ width:60px; flex:none; font-size:10.5px; }
   .quote-photo-preview{ margin:8px 0; border:1px solid var(--border-2); border-radius:8px; padding:6px; background:var(--surface); }
   .quote-photo-preview img{ display:block; width:100%; max-height:280px; object-fit:contain; border-radius:6px; background:#000; }
   .quote-photo-hint{ font-size:11px; color:var(--text-muted); text-align:center; margin-top:6px; }
@@ -432,10 +468,11 @@
   .extract-check{ flex-shrink:0; width:20px; height:20px; border-radius:50%; border:1.5px solid var(--border-2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--accent); background:var(--bg); }
   .extract-sentence-card.on .extract-check{ border-color:var(--accent); background:var(--accent); color:#fff; }
   .extract-text{ font-size:14px; line-height:1.5; color:var(--text); }
-  .quote-page-row input{ flex:1; min-width:0; }
-  .p-insert-btn{ flex-shrink:0; width:26px; height:26px; border-radius:6px; border:1px solid var(--border-2); background:var(--surface); color:var(--text-muted); font-size:12px; font-weight:700; font-style:italic; cursor:pointer; padding:0; }
+  .p-insert-btn{ flex-shrink:0; width:20px; height:20px; border-radius:50%; border:1px solid var(--border-2); background:var(--bg); color:var(--text-muted); font-size:10px; font-weight:700; font-style:italic; cursor:pointer; padding:0; }
   .quote-entry textarea{ width:100%; border:none; background:transparent; font-size:14px; color:var(--text); padding:0; outline:none; resize:none; overflow:hidden; min-height:60px; font-family:'Inter',sans-serif; line-height:1.5; -webkit-appearance:none; appearance:none; }
-  .quote-entry .quote-mythought{ margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); min-height:40px; font-size:12.5px; color:var(--text-muted); }
+  /* 인용문 본문만 명조(세리프) 서체로 - 리뷰와 0.1초 만에 구분되게 */
+  .quote-entry .quote-text{ font-family:'Noto Serif KR',Georgia,serif; font-size:14.5px; line-height:1.75; }
+  .quote-entry .quote-mythought{ margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); min-height:40px; font-size:12.5px; color:var(--text-muted); font-family:'Inter',sans-serif; }
   .quote-actions{ display:flex; align-items:center; gap:12px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-2); }
   .quote-move{ background:none; border:none; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer; padding:4px 0; }
   .quote-move:disabled{ opacity:0.3; cursor:default; }
@@ -465,6 +502,9 @@
   .btn-add{ flex:1; background:var(--accent); color:#fff; border:none; border-radius:12px; padding:14px; font-size:14px; font-weight:700; cursor:pointer; }
   .btn-add:disabled{ opacity:0.4; }
   .btn-delete{ flex:1; background:#fdeeee; color:var(--danger); border:none; border-radius:12px; padding:14px; font-size:14px; font-weight:700; cursor:pointer; text-align:center; }
+  /* 저장하기가 더 안정감 있게 보이도록 삭제:저장 비율을 1:2로 */
+  #addModal .card-footer .btn-delete{ flex:1; }
+  #addModal .card-footer .btn-add{ flex:2; }
   .btn-secondary{ width:100%; background:var(--bg); border:1.5px solid var(--border-2); color:var(--text); border-radius:12px; padding:12px; font-size:13px; font-weight:700; cursor:pointer; margin-top:0; }
   /* 지금 완독으로 표시하기 / 책등 이미지 잘못됐어요 버튼이 둘 다 보일 때 서로 붙어버리던 것 방지 */
   #clearSpineBtn{ margin-top:10px; }
@@ -538,7 +578,7 @@
 <div id="addModal" class="modal-back hidden">
   <div class="card">
     <div class="card-top">
-      <div><div class="ct" id="modalTitle">책 기록하기</div><div class="cs" id="modalSubtitle">제목을 검색하면 페이지 수를 자동으로 채워드려요</div></div>
+      <div class="modal-hero-wrap" id="modalHeroWrap"></div>
       <button class="card-close" onclick="closeAddModal()">&times;</button>
     </div>
     <div class="card-body">
@@ -574,16 +614,16 @@
       <label>책 제목</label>
       <div class="title-row">
         <input id="titleInput" type="text" placeholder="검색해서 선택하거나 직접 입력">
-        <button type="button" class="icon-sq-btn hidden" id="reSearchToggle" onclick="toggleSearchSection()" title="책 정보 다시 검색하기">🔍</button>
+        <button type="button" class="icon-sq-btn hidden" id="reSearchToggle" onclick="toggleSearchSection()" title="책 정보 다시 검색하기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         <span id="bookInfoBtnWrap"></span>
-        <button type="button" class="icon-sq-btn hidden" id="clearSpineBtn" onclick="clearSpineImage()" title="책등 이미지 잘못됐어요 (표지로 대체)">🚫</button>
+        <button type="button" class="icon-sq-btn hidden" id="clearSpineBtn" onclick="clearSpineImage()" title="책등 이미지 잘못됐어요 (표지로 대체)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg></button>
       </div>
     </div>
     <div class="field-row">
       <div class="field" id="pagesField"><label id="pagesLabel">페이지 수</label><input id="pagesInput" type="number" placeholder="예: 472" min="1" inputmode="numeric"></div>
       <div class="field" id="tagsField">
         <div class="field-label-row"><label>태그 / 장르</label><button type="button" class="tag-fetch-btn" id="tagFetchBtn" onclick="fetchTagsFromApi()">불러오기</button></div>
-        <input id="tagsInput" type="text" placeholder="예: 한국소설, SF (쉼표로 구분)">
+        <input id="tagsInput" type="text" placeholder="쉼표로 구분">
       </div>
     </div>
     <div class="field hidden" id="wishCommentField"><label>코멘트</label><textarea id="wishCommentInput" placeholder="왜 읽고 싶은지, 누가 추천했는지 등을 적어보세요 (선택)"></textarea></div>
@@ -602,11 +642,14 @@
     </div>
 
     <div id="modalTabReview" class="hidden">
-    <div class="field" id="reviewField"><label>한줄 리뷰</label><textarea id="reviewInput" placeholder="이 책에 대한 생각을 남겨보세요 (선택)"></textarea></div>
+    <div class="field" id="reviewField"><label>나의 리뷰</label><textarea id="reviewInput" placeholder="이 책에 대한 생각을 남겨보세요 (선택)"></textarea></div>
     <div class="field" id="quotesField">
       <label style="display:flex; align-items:center; justify-content:space-between">
         <span>인상 깊은 문구</span>
-        <button type="button" class="icon-sq-btn" style="width:30px; height:30px; font-size:14px; border-radius:8px" onclick="document.getElementById('quotePhotoInput').click()" title="사진에서 텍스트 가져오기">📷</button>
+        <button type="button" class="photo-add-btn" onclick="document.getElementById('quotePhotoInput').click()" title="사진에서 텍스트 가져오기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l1.6-2.4A1 1 0 0 1 9.4 4h5.2a1 1 0 0 1 .84.6L16.8 7H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.3"/></svg>
+          <span>사진으로 추가</span>
+        </button>
       </label>
       <input type="file" accept="image/*" id="quotePhotoInput" class="hidden" onchange="onQuotePhotoSelected(event)">
       <div id="quotePhotoPreviewArea"></div>
@@ -1428,10 +1471,10 @@ function renderQuotesContainer(){
   el.innerHTML = currentQuotes.map((q,i)=>`
     <div class="quote-entry" id="quoteEntry${i}">
       <div class="quote-page-row">
-        <input type="text" inputmode="numeric" id="quotePage${i}" placeholder="페이지 또는 챕터 (예: p.152, 3장)" value="${(q.page||'').replace(/"/g,'&quot;')}" oninput="updateQuote(${i},'page',this.value)">
+        <input type="text" inputmode="numeric" id="quotePage${i}" placeholder="p.152" value="${(q.page||'').replace(/"/g,'&quot;')}" oninput="updateQuote(${i},'page',this.value)">
         <button type="button" class="p-insert-btn" onclick="insertPageP(${i})" title="p 입력">p</button>
       </div>
-      <textarea placeholder="인상 깊었던 문장을 적어보세요 (위에서 사진으로 텍스트 선택 후 붙여넣기 가능)" oninput="updateQuote(${i},'text',this.value); autoGrowQuote(this)" onpaste="handleQuoteTextPaste(event,${i})">${(q.text||'')}</textarea>
+      <textarea class="quote-text" placeholder="인상 깊었던 문장을 적어보세요 (위에서 사진으로 텍스트 선택 후 붙여넣기 가능)" oninput="updateQuote(${i},'text',this.value); autoGrowQuote(this)" onpaste="handleQuoteTextPaste(event,${i})">${(q.text||'')}</textarea>
       <div class="quote-tail-hint hidden" id="quoteTailHint${i}">꼬리표를 정리했어요(<span class="tail-removed-preview"></span>) · <button type="button" onclick="revertQuoteTail(${i})">되돌리기</button></div>
       <textarea class="quote-mythought" placeholder="이 문구에 대한 내 생각 (선택)" oninput="updateQuote(${i},'myThought',this.value); autoGrowQuote(this)">${(q.myThought||'')}</textarea>
       <div class="quote-actions">
@@ -1894,6 +1937,34 @@ function resetModalFields(){
   document.getElementById('searchInput').value='';
 }
 
+// 추가 모드는 간단한 타이틀만, 수정 모드는 표지+제목+메타+별점이 담긴 히어로 헤더를
+// 보여줌(모달을 여는 시점의 책 정보로 한 번만 채움 - 입력 중 실시간으로 갱신되진 않음)
+function renderModalHeroAdd(){
+  document.getElementById('modalHeroWrap').innerHTML = `<div class="modal-hero-simple"><div class="ct">새 책 추가</div></div>`;
+}
+function renderModalHeroEdit(book){
+  const metaParts = [cleanAuthor(book.author), book.pages ? `${book.pages}p` : null].filter(Boolean);
+  const coverHtml = book.cover
+    ? `<img class="modal-hero-cover" src="${book.cover}">`
+    : `<div class="modal-hero-cover-fallback" style="background:${book.color||'var(--accent)'}">${escapeHtml((book.title||'?').trim().charAt(0) || '?')}</div>`;
+  const bgHtml = book.cover
+    ? `<div class="modal-hero-bg" style="background-image:url('${book.cover}')"></div>`
+    : `<div class="modal-hero-bg no-cover"></div>`;
+  document.getElementById('modalHeroWrap').innerHTML = `
+    <div class="modal-hero">
+      ${bgHtml}
+      <div class="modal-hero-content">
+        ${coverHtml}
+        <div class="modal-hero-info">
+          <div class="modal-hero-title">${escapeHtml(book.title||'')}</div>
+          ${metaParts.length ? `<div class="modal-hero-meta">${escapeHtml(metaParts.join(' · '))}</div>` : ''}
+          ${book.rating ? `<div class="modal-hero-rating">★ ${book.rating}</div>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function openAddModal(defaultStatus){
   switchModalTab('basic');
   editingId=null; selectedCover=null; selectedDepthMm=null; selectedSpineMm=null; currentRating=0;
@@ -1902,8 +1973,7 @@ function openAddModal(defaultStatus){
   quotePasteRevert={};
   currentPausedPeriods=[];
   startDateManuallyEdited=false;
-  document.getElementById('modalTitle').textContent='책 기록하기';
-  document.getElementById('modalSubtitle').textContent='제목을 검색하면 페이지 수를 자동으로 채워드려요';
+  renderModalHeroAdd();
   document.getElementById('searchSection').classList.remove('hidden');
   document.getElementById('reSearchToggle').classList.add('hidden');
   document.getElementById('deleteBtn').classList.add('hidden');
@@ -1952,8 +2022,7 @@ function openEditModal(id){
   currentPausedPeriods = book.pausedPeriods ? book.pausedPeriods.map(p=>({...p}))
     : (book.pausedDate && book.status==='paused' ? [{from:book.pausedDate, to:null}] : []);
   startDateManuallyEdited=false;
-  document.getElementById('modalTitle').textContent='책 수정하기';
-  document.getElementById('modalSubtitle').textContent='내용을 고치거나 삭제할 수 있어요';
+  renderModalHeroEdit(book);
   document.getElementById('searchSection').classList.add('hidden');
   document.getElementById('reSearchToggle').classList.remove('hidden');
   document.getElementById('deleteBtn').classList.remove('hidden');
@@ -2067,7 +2136,7 @@ function renderBookInfoButton(){
   const wrap = document.getElementById('bookInfoBtnWrap');
   if(!wrap) return;
   wrap.innerHTML = selectedAladinItemId
-    ? `<button type="button" class="icon-sq-btn" onclick="openBookInfoModal()" title="책 정보 자세히 보기 (책소개·줄거리·책속에서)">ℹ️</button>`
+    ? `<button type="button" class="icon-sq-btn" onclick="openBookInfoModal()" title="책 정보 자세히 보기 (책소개·줄거리·책속에서)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button>`
     : '';
 }
 
