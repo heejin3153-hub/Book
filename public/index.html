@@ -1599,9 +1599,11 @@ function toggleExtractSentence(i){
 }
 function closeQuoteExtractModal(){ document.getElementById('quoteExtractModal').classList.add('hidden'); }
 function addSelectedExtractedQuotes(){
+  // 뽑힌 문장들을 각각 따로따로 문구 카드로 만들면 한 페이지 안의 흐름이 끊겨
+  // 보여서, 선택한 걸 전부 하나로 합쳐 문구 하나로 추가함(사진 한 장 = 문구 하나)
   const chosen = extractedSentences.filter((_,i)=>selectedExtractIdx.has(i));
   if(chosen.length===0){ alert('추가할 문장을 선택해주세요.'); return; }
-  chosen.forEach(text=> currentQuotes.push({ page:'', text, myThought:'' }));
+  currentQuotes.push({ page:'', text: chosen.join(' '), myThought:'' });
   closeQuoteExtractModal();
   renderQuotesContainer();
 }
