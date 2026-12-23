@@ -382,6 +382,10 @@
   .field-row .field{ flex:1 1 0; min-width:0; }
   .field-row .field input{ text-align:center; }
   .field label{ display:block; font-size:10.5px; letter-spacing:0.02em; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:6px; }
+  .field-label-row{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .field-label-row label{ margin-bottom:0; }
+  .tag-fetch-btn{ background:none; border:none; padding:0; font-size:10.5px; letter-spacing:0.02em; font-weight:700; color:var(--accent); cursor:pointer; text-transform:none; }
+  .tag-fetch-btn:disabled{ color:var(--text-muted); cursor:default; }
   .field input, .field select{ width:100%; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); padding:12px; font-size:16px; color:var(--text); font-family:'Inter',sans-serif; outline:none; box-sizing:border-box; -webkit-appearance:none; appearance:none; text-align:center; }
   .field textarea{ width:100%; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); padding:12px; font-size:16px; color:var(--text); font-family:'Inter',sans-serif; outline:none; box-sizing:border-box; -webkit-appearance:none; appearance:none; }
   .field input[type="date"]{ min-width:0; padding:11px 10px; text-align:center; }
@@ -577,7 +581,10 @@
     </div>
     <div class="field-row">
       <div class="field" id="pagesField"><label id="pagesLabel">페이지 수</label><input id="pagesInput" type="number" placeholder="예: 472" min="1" inputmode="numeric"></div>
-      <div class="field" id="tagsField"><label>태그 / 장르</label><input id="tagsInput" type="text" placeholder="예: 한국소설, SF (쉼표로 구분)"></div>
+      <div class="field" id="tagsField">
+        <div class="field-label-row"><label>태그 / 장르</label><button type="button" class="tag-fetch-btn" id="tagFetchBtn" onclick="fetchTagsFromApi()">불러오기</button></div>
+        <input id="tagsInput" type="text" placeholder="예: 한국소설, SF (쉼표로 구분)">
+      </div>
     </div>
     <div class="field hidden" id="wishCommentField"><label>코멘트</label><textarea id="wishCommentInput" placeholder="왜 읽고 싶은지, 누가 추천했는지 등을 적어보세요 (선택)"></textarea></div>
     <div class="field-row">
@@ -2125,6 +2132,37 @@ function categoryToTags(categoryName){
   const tags = useParts.map(t=>t.trim()).filter(Boolean);
   // 가장 구체적인(뒤쪽) 태그를 최대 4개까지
   return [...new Set(tags)].slice(-4);
+}
+
+// 이미 등록된 책을 수정할 때도(새로 검색하지 않고) "태그 / 장르" 입력칸 옆 버튼으로
+// 분야 정보를 불러올 수 있게 함. aladinItemId(ISBN13)가 있으면 바로 상세조회하고,
+// 없으면(예전에 추가된 책 등) 제목으로 먼저 검색해서 ISBN을 구한 뒤 상세조회함
+async function fetchTagsFromApi(){
+  const btn = document.getElementById('tagFetchBtn');
+  const title = document.getElementById('titleInput').value.trim();
+  if(btn){ btn.disabled = true; btn.textContent = '불러오는 중...'; }
+  try{
+    let itemId = selectedAladinItemId;
+    if(!itemId){
+      if(!title){ alert('책 제목을 먼저 입력해주세요.'); return; }
+      const sRes = await fetch(`/api/search?query=${encodeURIComponent(title)}`);
+      const sData = await sRes.json();
+      const first = (sData.books||[])[0];
+      itemId = first && first.itemId;
+      if(!itemId){ alert('일치하는 책을 찾지 못해서 분야 정보를 불러올 수 없어요.'); return; }
+    }
+    const dRes = await fetch(`/api/detail/${itemId}`);
+    const dData = await dRes.json();
+    const fetched = categoryToTags(dData.categoryName);
+    if(fetched.length===0){ alert('이 책의 분야 정보를 찾지 못했어요.'); return; }
+    // 이미 사용자가 적어둔 태그는 지우지 않고, 새로 불러온 태그를 중복 제거해서 뒤에 합침
+    const existing = document.getElementById('tagsInput').value.split(',').map(t=>t.trim()).filter(Boolean);
+    document.getElementById('tagsInput').value = [...new Set([...existing, ...fetched])].join(', ');
+  }catch(e){
+    alert('태그를 불러오는 중 오류가 발생했어요.');
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '불러오기'; }
+  }
 }
 
 async function selectBook(index){

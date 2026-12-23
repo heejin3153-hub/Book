@@ -105,21 +105,49 @@ app.get('/api/search', async (req, res) => {
 // 실제 호출해서 확인함(이전엔 문서만 보고 data.data가 바로 아이템인 줄 알았던 게 버그였음 -
 // NO_PAGES_FIELD로 항상 실패하고 조용히 구글북스로만 넘어가고 있었음)
 async function fetchYes24Pages(isbn) {
-  if (!YES24_API_KEY) return { pages: null, reason: 'NO_API_KEY', raw: null };
+  if (!YES24_API_KEY) return { pages: null, reason: 'NO_API_KEY', raw: null, item: null };
   try {
     const url = `https://apis.yes24.com/v1/goods/itemDetail?searchType=ISBN13&query=${encodeURIComponent(isbn)}&detail=Y`;
     const r = await fetchWithTimeout(url, { headers: { 'X-Api-Key': YES24_API_KEY } });
     const json = await r.json();
-    if (!json || json.success === false) return { pages: null, reason: 'API_NOT_SUCCESS', raw: json };
+    if (!json || json.success === false) return { pages: null, reason: 'API_NOT_SUCCESS', raw: json, item: null };
     const item = (json.data && json.data.items && json.data.items[0]) || null;
-    if (!item) return { pages: null, reason: 'NO_ITEM_IN_RESPONSE', raw: json };
+    if (!item) return { pages: null, reason: 'NO_ITEM_IN_RESPONSE', raw: json, item: null };
     const pages = Number(item.pages);
-    if (!(pages > 0)) return { pages: null, reason: 'NO_PAGES_FIELD', raw: json };
-    return { pages, publisher: item.publisher || '', reason: null, raw: json };
+    // item 자체는 페이지 수가 없어도(절판/품절 등) 분야(카테고리) 정보는 들어있을 수
+    // 있어서, pages가 없는 경우에도 item은 그대로 돌려줘서 호출부가 카테고리만이라도 쓸 수 있게 함
+    if (!(pages > 0)) return { pages: null, reason: 'NO_PAGES_FIELD', raw: json, item };
+    return { pages, publisher: item.publisher || '', reason: null, raw: json, item };
   } catch (error) {
     console.error('예스24 상세조회 오류:', error.message);
-    return { pages: null, reason: 'FETCH_ERROR: ' + error.message, raw: null };
+    return { pages: null, reason: 'FETCH_ERROR: ' + error.message, raw: null, item: null };
   }
+}
+
+// 예스24 상세조회 응답의 분야/카테고리 필드명이 공식 문서에 명확히 안 나와 있어서,
+// 실제 운영 중 나타날 수 있는 여러 후보 필드명을 순서대로 확인함(문자열/배열 모두 대응).
+// 어떤 필드로 들어왔는지는 ?debug=1 응답의 _debug.yes24.item으로 직접 확인 가능함
+function extractYes24Category(item) {
+  if (!item) return '';
+  const candidates = [
+    item.categoryName, item.category, item.categories, item.subject,
+    item.saleCtgr, item.saleCtgryName, item.ctgryNm, item.categoryNm, item.adultCategoryName
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    if (Array.isArray(c)) {
+      const joined = c.filter(Boolean).join('>');
+      if (joined) return joined;
+    } else if (typeof c === 'string' && c.trim()) {
+      return c.trim().replace(/\s*(,|\/|>)\s*/g, '>');
+    }
+  }
+  return '';
+}
+
+function extractGoogleBooksCategory(info) {
+  if (!info || !Array.isArray(info.categories) || info.categories.length === 0) return '';
+  return info.categories.filter(Boolean).join('>');
 }
 
 // 책 상세 정보(주로 페이지 수) 조회 API - 예스24(detail=Y)를 먼저 시도하고, 페이지 수를
@@ -140,8 +168,23 @@ app.get('/api/detail/:itemId', async (req, res) => {
   };
 
   const yes24 = await fetchYes24Pages(isbn);
+  let categoryName = extractYes24Category(yes24.item);
+
   if (yes24.pages) {
-    const result = { ...empty, pages: yes24.pages, publisher: yes24.publisher || '' };
+    // 페이지 수는 예스24에서 구했지만 분야(카테고리)가 없으면, 구글북스에 한 번 더
+    // 물어서 카테고리만 보완함(페이지 수 조회는 이미 끝났으니 조금 늦어져도 괜찮음)
+    if (!categoryName && GOOGLE_BOOKS_API_KEY) {
+      try {
+        const gUrl = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}&country=KR&key=${GOOGLE_BOOKS_API_KEY}`;
+        const gRes = await fetchWithTimeout(gUrl);
+        const gData = await gRes.json();
+        const gItem = (gData.items || [])[0];
+        if (gItem) categoryName = extractGoogleBooksCategory(gItem.volumeInfo || {});
+      } catch (e) {
+        console.error('카테고리 보완용 구글북스 조회 오류:', e.message);
+      }
+    }
+    const result = { ...empty, pages: yes24.pages, publisher: yes24.publisher || '', categoryName };
     return res.json(debug ? { ...result, _debug: { yes24 } } : result);
   }
 
@@ -150,7 +193,7 @@ app.get('/api/detail/:itemId', async (req, res) => {
   // 특정 못 하면 "Cannot determine user location" 403이 나서 country=KR을 같이 넘겨줌
   if (!GOOGLE_BOOKS_API_KEY) {
     console.error('GOOGLE_BOOKS_API_KEY가 설정되지 않았습니다 - 예스24에 없으면 페이지 수 조회가 실패합니다.');
-    return res.json(debug ? { ...empty, _debug: { yes24, googleBooks: 'NO_API_KEY' } } : empty);
+    return res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooks: 'NO_API_KEY' } } : { ...empty, categoryName });
   }
 
   try {
@@ -161,17 +204,18 @@ app.get('/api/detail/:itemId', async (req, res) => {
 
     if (data.error) {
       console.error('구글북스 API 오류:', data.error.code, data.error.message);
-      return res.json(debug ? { ...empty, _debug: { yes24, googleBooks: data } } : empty);
+      return res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooks: data } } : { ...empty, categoryName });
     }
 
     const item = (data.items || [])[0];
 
     if (!item) {
       // 못 찾아도 치명적이진 않음 - 검색 결과에서 가져온 기본 정보로 책을 추가할 순 있어서 빈 값으로 응답
-      return res.json(debug ? { ...empty, _debug: { yes24, googleBooks: data } } : empty);
+      return res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooks: data } } : { ...empty, categoryName });
     }
 
     const info = item.volumeInfo || {};
+    categoryName = categoryName || extractGoogleBooksCategory(info);
 
     const result = {
       ...empty,
@@ -183,13 +227,14 @@ app.get('/api/detail/:itemId', async (req, res) => {
       cover: '',
       isbn,
       publisher: info.publisher || '',
-      // Google Books는 실측 책 두께(mm)·카테고리·부제/원제/줄거리/책속에서를 제공하지 않음
+      categoryName,
+      // Google Books는 실측 책 두께(mm)·부제/원제/줄거리/책속에서를 제공하지 않음
       fullDescription: info.description || ''
     };
     res.json(debug ? { ...result, _debug: { yes24, googleBooks: { pageCount: info.pageCount } } } : result);
   } catch (error) {
     console.error('상세 조회 오류:', error);
-    res.json(debug ? { ...empty, _debug: { yes24, googleBooksError: error.message } } : empty);
+    res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooksError: error.message } } : { ...empty, categoryName });
   }
 });
 
