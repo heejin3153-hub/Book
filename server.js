@@ -158,6 +158,53 @@ function extractGoogleBooksCategory(info) {
   return info.categories.filter(Boolean).join('>');
 }
 
+// 알라딘 오픈API는 폐쇄됐지만 상품 상세 "페이지"(HTML) 자체는 여전히 공개돼 있고,
+// 예스24(goodsSortNm)보다 훨씬 구체적인 분류를 JSON-LD(schema.org 구조화 데이터)의
+// genre 필드로 그대로 노출하고 있음(예: "과학소설(SF), 세계의 문학, 중국소설"). 페이지
+// HTML 구조가 바뀌면 깨질 수 있는 스크래핑이라 모든 실패는 조용히 빈 값으로 처리하고
+// 호출부가 예스24 분류로 폴백하게 함
+async function fetchAladinGenre(isbn) {
+  try {
+    const url = `https://www.aladin.co.kr/shop/wproduct.aspx?ISBN=${encodeURIComponent(isbn)}`;
+    const res = await fetchWithTimeout(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' }
+    }, 4000);
+    if (!res.ok) return '';
+    const html = await res.text();
+
+    // 1차: JSON-LD의 genre 필드 (가장 신뢰도 높음)
+    const ldMatches = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+    for (const m of ldMatches) {
+      try {
+        const data = JSON.parse(m[1].trim());
+        const items = Array.isArray(data) ? data : [data];
+        for (const item of items) {
+          if (!item) continue;
+          if (typeof item.genre === 'string' && item.genre.trim()) {
+            return item.genre.split(',').map(s => s.trim()).filter(Boolean).join('>');
+          }
+          if (Array.isArray(item.genre) && item.genre.length) {
+            return item.genre.map(s => String(s).trim()).filter(Boolean).join('>');
+          }
+        }
+      } catch (e) { /* 이 JSON-LD 블록이 파싱 안 돼도 다음 블록을 계속 시도함 */ }
+    }
+
+    // 2차 폴백: <ul id="ulCategory"> 안의 분류 경로
+    const ulMatch = html.match(/<ul[^>]*id=["']ulCategory["'][^>]*>([\s\S]*?)<\/ul>/i);
+    if (ulMatch) {
+      const liTexts = [...ulMatch[1].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+        .map(li => li[1].replace(/<[^>]+>/g, '').trim())
+        .filter(Boolean);
+      if (liTexts.length) return liTexts.join('>');
+    }
+    return '';
+  } catch (error) {
+    console.error('알라딘 장르 조회 오류:', error.message);
+    return '';
+  }
+}
+
 // 예스24 상세조회 item.contentDetail.bookIntroduction은 <b> 같은 HTML 태그와 \r\n이
 // 섞여 있는데, 화면 쪽은 이 값을 escapeHtml()로 이스케이프한 뒤 CSS white-space:pre-line
 // 으로 보여주는 순수 텍스트 취급이라(마크업을 실제로 렌더링하지 않음), 태그를 그대로
@@ -184,8 +231,11 @@ app.get('/api/detail/:itemId', async (req, res) => {
     subTitle: '', originalTitle: '', fullDescription: '', story: '', phraseList: []
   };
 
-  const yes24 = await fetchYes24Pages(isbn);
-  let categoryName = extractYes24Category(yes24.item);
+  // 페이지 수(예스24)와 장르(알라딘 페이지 스크래핑)는 서로 독립적이라 동시에 조회함
+  const [yes24, aladinGenre] = await Promise.all([fetchYes24Pages(isbn), fetchAladinGenre(isbn)]);
+  // 알라딘 페이지 쪽이 예스24(goodsSortNm, "국내도서-소설/시/희곡" 정도로 뭉뚱그려짐)보다
+  // 훨씬 구체적인 분류를 주므로 우선 사용하고, 실패/빈 값일 때만 예스24로 폴백함
+  let categoryName = aladinGenre || extractYes24Category(yes24.item);
 
   if (yes24.pages) {
     // 페이지 수는 예스24에서 구했지만 분야(카테고리)가 없으면, 구글북스에 한 번 더
@@ -208,7 +258,7 @@ app.get('/api/detail/:itemId', async (req, res) => {
       categoryName,
       fullDescription: cleanYes24Intro(yes24.item && yes24.item.contentDetail && yes24.item.contentDetail.bookIntroduction)
     };
-    return res.json(debug ? { ...result, _debug: { yes24 } } : result);
+    return res.json(debug ? { ...result, _debug: { yes24, aladinGenre } } : result);
   }
 
   // 구글북스 키 없이 호출하면 일일 할당량이 0이라 전부 429로 막힘(책이 있고 없고와
@@ -216,7 +266,7 @@ app.get('/api/detail/:itemId', async (req, res) => {
   // 특정 못 하면 "Cannot determine user location" 403이 나서 country=KR을 같이 넘겨줌
   if (!GOOGLE_BOOKS_API_KEY) {
     console.error('GOOGLE_BOOKS_API_KEY가 설정되지 않았습니다 - 예스24에 없으면 페이지 수 조회가 실패합니다.');
-    return res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooks: 'NO_API_KEY' } } : { ...empty, categoryName });
+    return res.json(debug ? { ...empty, categoryName, _debug: { aladinGenre, yes24, googleBooks: 'NO_API_KEY' } } : { ...empty, categoryName });
   }
 
   try {
@@ -227,14 +277,14 @@ app.get('/api/detail/:itemId', async (req, res) => {
 
     if (data.error) {
       console.error('구글북스 API 오류:', data.error.code, data.error.message);
-      return res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooks: data } } : { ...empty, categoryName });
+      return res.json(debug ? { ...empty, categoryName, _debug: { aladinGenre, yes24, googleBooks: data } } : { ...empty, categoryName });
     }
 
     const item = (data.items || [])[0];
 
     if (!item) {
       // 못 찾아도 치명적이진 않음 - 검색 결과에서 가져온 기본 정보로 책을 추가할 순 있어서 빈 값으로 응답
-      return res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooks: data } } : { ...empty, categoryName });
+      return res.json(debug ? { ...empty, categoryName, _debug: { aladinGenre, yes24, googleBooks: data } } : { ...empty, categoryName });
     }
 
     const info = item.volumeInfo || {};
@@ -254,10 +304,10 @@ app.get('/api/detail/:itemId', async (req, res) => {
       // Google Books는 실측 책 두께(mm)·부제/원제/줄거리/책속에서를 제공하지 않음
       fullDescription: info.description || ''
     };
-    res.json(debug ? { ...result, _debug: { yes24, googleBooks: { pageCount: info.pageCount } } } : result);
+    res.json(debug ? { ...result, _debug: { aladinGenre, yes24, googleBooks: { pageCount: info.pageCount } } } : result);
   } catch (error) {
     console.error('상세 조회 오류:', error);
-    res.json(debug ? { ...empty, categoryName, _debug: { yes24, googleBooksError: error.message } } : { ...empty, categoryName });
+    res.json(debug ? { ...empty, categoryName, _debug: { aladinGenre, yes24, googleBooksError: error.message } } : { ...empty, categoryName });
   }
 });
 
