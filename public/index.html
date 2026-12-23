@@ -478,8 +478,12 @@
   .extract-text{ font-size:14px; line-height:1.5; color:var(--text); }
   .p-insert-btn{ flex-shrink:0; width:auto; min-width:24px; height:20px; padding:0 5px; border-radius:10px; border:1px solid var(--border-2); background:var(--bg); color:var(--text-muted); font-size:9.5px; font-weight:700; font-style:normal; cursor:pointer; }
   .quote-entry textarea{ width:100%; border:none; background:transparent; font-size:14px; color:var(--text); padding:0; outline:none; resize:none; overflow:hidden; min-height:60px; font-family:'Inter',sans-serif; line-height:1.5; -webkit-appearance:none; appearance:none; }
-  /* 인용문 본문만 명조(세리프) 서체로 - 리뷰와 0.1초 만에 구분되게 */
-  .quote-entry .quote-text{ font-family:'Noto Serif KR',Georgia,serif; font-size:14.5px; line-height:1.75; }
+  /* 인용문 본문만 명조(세리프) 서체로 - 리뷰와 0.1초 만에 구분되게. 짧은 인용문은
+     내용만큼 자연스럽게 커지고, 긴 인용문은 240px까지만 커진 뒤 그 안에서
+     스크롤로 읽고 편집하게 함(글자가 잘려 보이던 문제 수정) */
+  .quote-entry .quote-text{ font-family:'Noto Serif KR',Georgia,serif; font-size:14.5px; line-height:1.75; max-height:240px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .quote-entry .quote-text::-webkit-scrollbar{ width:4px; }
+  .quote-entry .quote-text::-webkit-scrollbar-thumb{ background:var(--border-2); border-radius:4px; }
   .quote-entry .quote-mythought{ margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); min-height:40px; font-size:12.5px; color:var(--text-muted); font-family:'Inter',sans-serif; }
   .quote-actions{ display:flex; align-items:center; gap:12px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-2); }
   .quote-move{ background:none; border:none; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer; padding:4px 0; }
@@ -1672,10 +1676,23 @@ function addSelectedExtractedQuotes(){
   renderQuotesContainer();
 }
 // 글을 많이 쓸수록 칸이 늘어나도록 - 일단 auto로 줄였다가 실제 내용 높이(scrollHeight)만큼
-// 다시 늘림(줄였다 늘리지 않으면 글을 지웠을 때 칸이 줄지 않고 그대로 남아있게 됨)
+// 다시 늘림(줄였다 늘리지 않으면 글을 지웠을 때 칸이 줄지 않고 그대로 남아있게 됨).
+// 인용문 본문(.quote-text)만 240px까지만 커지고 그 이상은 칸 안에서 스크롤함 -
+// 나의 리뷰·내 생각 칸은 기존처럼 길이 제한 없이 계속 늘어남
 function autoGrowQuote(el){
+  if(!el) return;
   el.style.height = 'auto';
-  el.style.height = el.scrollHeight + 'px';
+  const maxH = el.classList.contains('quote-text') ? 240 : Infinity;
+  el.style.height = Math.min(el.scrollHeight, maxH) + 'px';
+  el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
+}
+// 인용문은 명조(Noto Serif KR) 웹폰트로 보이는데, 폰트가 늦게 로드되면 그 전엔
+// 대체 서체 기준으로 높이를 쟀을 수 있어서 실제 폰트가 적용된 뒤 높이가 모자랄 수
+// 있음 - 폰트 로딩이 끝나면 그 시점에 보이는 문구 칸들만 한 번 더 재줌
+if(document.fonts && document.fonts.ready){
+  document.fonts.ready.then(()=>{
+    document.querySelectorAll('#modalTabReview:not(.hidden) .quote-entry textarea').forEach(autoGrowQuote);
+  });
 }
 // 사진으로 찍은 책 페이지에서 텍스트를 선택해 복사해오면(아이폰 Live Text 등), 실제
 // 책의 줄바꿈(인쇄된 한 줄이 끝나는 지점)이 그대로 개행으로 따라와서 문장 중간이
@@ -1874,6 +1891,12 @@ function switchModalTab(t){
   document.getElementById('modalTabReviewBtn').classList.toggle('active', t==='review');
   document.getElementById('modalTabBasic').classList.toggle('hidden', t!=='basic');
   document.getElementById('modalTabReview').classList.toggle('hidden', t!=='review');
+  // 기본 정보 탭이 보일 때는 리뷰·문구 탭이 display:none이라 scrollHeight가 0으로
+  // 잡혀 높이가 덜 계산됐을 수 있음 - 리뷰·문구 탭으로 전환되는 순간 보이는
+  // 문구 칸들의 높이를 다시 재서 글자가 잘려 보이는 일이 없게 함
+  if(t==='review'){
+    document.querySelectorAll('#modalTabReview .quote-entry textarea').forEach(autoGrowQuote);
+  }
 }
 function setStatus(s){
   currentStatus = s;
