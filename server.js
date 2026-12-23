@@ -157,9 +157,10 @@ app.get('/api/detail/:itemId', async (req, res) => {
   const isbn = req.params.itemId;
   // ?debug=1 을 붙이면 예스24/구글북스가 왜 실패했는지(원본 응답 포함) 같이 돌려줌 -
   // 브라우저에서 /api/detail/{isbn}?debug=1 로 직접 열어서 확인하는 용도(임시 진단용).
-  // 원본 응답(raw)에 민감한 내용은 없지만 운영 환경에서까지 누구나 열어볼 수 있게 둘
-  // 이유는 없어서 NODE_ENV=production이면 무시함
-  const debug = req.query.debug === '1' && process.env.NODE_ENV !== 'production';
+  // 원래는 NODE_ENV=production이면 막아뒀는데, 이 환경(클로드 세션)은 예스24/구글북스
+  // API에 직접 접근할 수 없어서 실제 배포 서버에서만 확인 가능함 - 카테고리 필드명 진단이
+  // 끝나면 다시 막을 예정(임시로 운영 환경에서도 열어둠)
+  const debug = req.query.debug === '1';
 
   const empty = {
     pages: 0, cover: '', isbn, publisher: '', categoryName: '',
