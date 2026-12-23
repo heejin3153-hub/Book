@@ -661,7 +661,7 @@
       <summary>📷 사진에서 문장 가져오기 (선택)</summary>
       <div class="settings-hint">Gemini API 키를 넣어두면, 사진 속 문장을 자동으로 추출하고 OCR 오타·띄어쓰기까지 고쳐서 가져올 수 있어요. 키는 이 브라우저에만 저장되고 서버로는 전송되지 않아요. 키가 없으면 지금처럼 사진 미리보기 + 직접 붙여넣기로 동작해요.</div>
       <div class="field"><label>Gemini API 키</label><input id="geminiKeyInput" type="password" placeholder="AI Studio에서 발급받은 키" autocomplete="off"></div>
-      <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-3.5-flash-lite"></div>
+      <div class="field"><label>모델명</label><input id="geminiModelInput" type="text" placeholder="gemini-3.5-flash-lite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div class="btn-row">
         <button class="btn-delete" onclick="clearGeminiKey()">키 지우기</button>
         <button class="btn-add" onclick="saveGeminiSettings()">저장하기</button>
@@ -1517,6 +1517,32 @@ function closeQuotePhoto(){ quotePhotoPreview = null; renderQuotePhotoPreview();
 // 오류, 키 문제 등) 기존 사진 미리보기+직접 붙여넣기 흐름이 그대로 남아있어 항상 대체 가능함
 let extractedSentences = [];
 let selectedExtractIdx = new Set();
+async function callGeminiExtract(model, apiKey, mimeType, base64){
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: '이 사진은 책의 한 페이지입니다. 사진에 보이는 책 본문 문장을 그대로 추출하되, OCR 때문에 생기는 끊긴 줄바꿈이나 띄어쓰기 오류, 오타는 문맥에 맞게 자연스럽게 교정해주세요. 의미 단위 문장(또는 문단)으로 나눠서 문자열 배열로만 반환하세요. 표지/광고/책이 아닌 배경 등 본문이 아닌 글자는 제외하세요.' },
+          { inlineData: { mimeType, data: base64 } }
+        ]
+      }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: { type: 'ARRAY', items: { type: 'STRING' } }
+      }
+    })
+  });
+  if(!res.ok){
+    const errText = await res.text().catch(()=>'');
+    const err = new Error('API 오류 ('+res.status+') '+errText.slice(0,200));
+    err.status = res.status;
+    err.bodyText = errText;
+    throw err;
+  }
+  return res.json();
+}
 async function extractQuotesFromPhoto(){
   const apiKey = getGeminiApiKey();
   if(!apiKey || !quotePhotoPreview) return;
@@ -1528,28 +1554,20 @@ async function extractQuotesFromPhoto(){
     const base64 = quotePhotoPreview.slice(commaIdx+1);
     const mimeMatch = header.match(/data:(.*?);base64/);
     const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-    const model = getGeminiModel();
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: '이 사진은 책의 한 페이지입니다. 사진에 보이는 책 본문 문장을 그대로 추출하되, OCR 때문에 생기는 끊긴 줄바꿈이나 띄어쓰기 오류, 오타는 문맥에 맞게 자연스럽게 교정해주세요. 의미 단위 문장(또는 문단)으로 나눠서 문자열 배열로만 반환하세요. 표지/광고/책이 아닌 배경 등 본문이 아닌 글자는 제외하세요.' },
-            { inlineData: { mimeType, data: base64 } }
-          ]
-        }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: { type: 'ARRAY', items: { type: 'STRING' } }
-        }
-      })
-    });
-    if(!res.ok){
-      const errText = await res.text().catch(()=>'');
-      throw new Error('API 오류 ('+res.status+') '+errText.slice(0,200));
+    let model = getGeminiModel();
+    let data;
+    try{
+      data = await callGeminiExtract(model, apiKey, mimeType, base64);
+    }catch(err){
+      // 모델이 서비스 종료(404 + "no longer available")된 경우, 설정에 뭐가 저장돼
+      // 있든 새 기본 모델로 한 번 자동 재시도하고, 성공하면 그 값으로 고쳐서 저장함 -
+      // 그래야 다음부터는 재시도 없이 바로 성공함
+      const deprecated = err.status===404 && /no longer available/i.test(err.bodyText||'');
+      if(!deprecated || model==='gemini-3.5-flash-lite') throw err;
+      model = 'gemini-3.5-flash-lite';
+      data = await callGeminiExtract(model, apiKey, mimeType, base64);
+      try{ localStorage.setItem('gemini_model', model); }catch(e){}
     }
-    const data = await res.json();
     const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
     if(!text) throw new Error('응답에서 문장을 찾지 못했어요');
     const arr = JSON.parse(text);
