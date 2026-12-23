@@ -456,12 +456,14 @@
 
   /* 인상 깊은 문구는 "종이책에서 발췌한 느낌"을 주도록 리뷰(메모 카드)와는 완전히
      다른 디자인을 씀: 왼쪽 포인트 세로바 + 따옴표 장식 + 세리프 서체 */
-  .quote-entry{ position:relative; background:var(--quote-card-bg); border:none; border-left:3.5px solid var(--accent); border-radius:10px; padding:28px 14px 10px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,0.07); transition:background .3s, border-color .3s; }
-  .quote-entry::before{ content:'\201C'; position:absolute; top:-8px; left:12px; font-family:Georgia,'Times New Roman',serif; font-size:42px; font-weight:700; color:var(--accent); opacity:0.4; line-height:1; pointer-events:none; }
+  .quote-entry{ position:relative; background:var(--quote-card-bg); border:none; border-left:3.5px solid var(--accent); border-radius:10px; padding:10px 14px 10px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,0.07); transition:background .3s, border-color .3s; }
+  .quote-entry::before{ content:'\201C'; position:absolute; top:-14px; left:12px; font-family:Georgia,'Times New Roman',serif; font-size:42px; font-weight:700; color:var(--accent); opacity:0.4; line-height:1; pointer-events:none; }
   .quote-entry.quote-jump-highlight{ border-color:var(--accent-dark); background:var(--accent-soft); }
   .quote-entry input{ width:100%; border:none; background:transparent; font-size:12px; font-weight:600; color:var(--text-muted); padding:0; outline:none; }
-  /* 페이지/챕터 입력칸을 카드 우측 상단의 작은 알약 배지처럼 보이게 함(기능은 그대로 유지) */
-  .quote-page-row{ position:absolute; top:8px; right:10px; left:auto; display:flex; align-items:center; gap:3px; background:var(--surface); border:1px solid var(--border-2); border-radius:20px; padding:3px 3px 3px 10px; box-shadow:0 1px 3px rgba(0,0,0,0.08); z-index:1; margin-bottom:0; }
+  /* 페이지/챕터 입력칸을 작은 알약 배지처럼 보이게 함(기능은 그대로 유지). 인용문
+     본문 위를 덮지 않도록 absolute가 아니라 카드 안쪽 일반 흐름에서 우측 정렬로
+     둠(아이폰에서 글자 크기를 키워도 겹치지 않음) */
+  .quote-page-row{ display:flex; justify-content:flex-end; align-items:center; gap:3px; margin-left:auto; margin-bottom:8px; width:fit-content; background:var(--surface); border:1px solid var(--border-2); border-radius:20px; padding:3px 3px 3px 10px; box-shadow:0 1px 3px rgba(0,0,0,0.08); z-index:1; }
   .quote-page-row input{ width:60px; flex:none; font-size:10.5px; }
   .quote-photo-preview{ margin:8px 0; border:1px solid var(--border-2); border-radius:8px; padding:6px; background:var(--surface); }
   .quote-photo-preview img{ display:block; width:100%; max-height:280px; object-fit:contain; border-radius:6px; background:#000; }
