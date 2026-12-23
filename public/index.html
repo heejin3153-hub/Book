@@ -3353,7 +3353,18 @@ function drawBookcaseShareCanvas(canvas, theme, {periodText, sorted, totalPages,
   });
 }
 
-function proxied(url){ return url ? `/api/image-proxy?url=${encodeURIComponent(url)}` : url; }
+function proxied(url){
+  if(!url) return url;
+  // 우리 서버가 직접 서빙하는 이미지(/book-images/... 같은 로컬 경로)는 CORS 문제가
+  // 없어서 프록시를 거칠 필요가 없고, 거치면 오히려 외부 CDN 전용 허용 도메인 목록에
+  // 걸려 실패함(실제 화면 <img>는 멀쩡한데 "이미지로 저장"에서만 일부 표지가 단색으로
+  // 깨졌던 이유 - 알라딘/예스24/카카오 CDN이 아니라 직접 등록한 로컬 책등 사진이었음)
+  try{
+    const abs = new URL(url, location.origin);
+    if(abs.origin === location.origin) return abs.pathname + abs.search;
+  }catch(e){}
+  return `/api/image-proxy?url=${encodeURIComponent(url)}`;
+}
 function loadImage(url){
   return new Promise((resolve)=>{
     if(!url){ resolve(null); return; }
