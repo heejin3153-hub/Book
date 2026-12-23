@@ -348,8 +348,21 @@ app.get('/api/image-proxy', async (req, res) => {
     const isAllowed = allowedHosts.some(h => parsed.hostname === h) || parsed.hostname.endsWith('.aladin.co.kr') || parsed.hostname.endsWith('.yes24.com') || parsed.hostname.endsWith('.daumcdn.net') || parsed.hostname.endsWith('.kakaocdn.net');
     if (!isAllowed) return res.status(400).send('허용되지 않은 도메인입니다.');
 
-    const imgRes = await fetchWithTimeout(url);
-    if (!imgRes.ok) return res.status(502).send('이미지를 가져올 수 없습니다.');
+    // 일부 CDN(특히 알라딘)이 브라우저가 직접 보내는 평범한 이미지 요청과 달리, 이
+    // User-Agent/Referer가 없는 서버발 요청은 403 등으로 거부하는 경우가 있어서(캔버스로
+    // 공유 이미지를 만들 때만 표지가 단색으로 깨지고, 실제 화면의 <img> 태그는 멀쩡한
+    // 이유) 평범한 브라우저가 그 이미지 호스트 자체 페이지에서 요청하는 것처럼 헤더를 채워서 보냄
+    const imgRes = await fetchWithTimeout(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Referer': `${parsed.protocol}//${parsed.hostname}/`,
+        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+      }
+    });
+    if (!imgRes.ok) {
+      console.error(`이미지 프록시 실패: ${imgRes.status} ${parsed.hostname}`);
+      return res.status(502).send('이미지를 가져올 수 없습니다.');
+    }
 
     res.set('Content-Type', imgRes.headers.get('content-type') || 'image/jpeg');
     res.set('Cache-Control', 'public, max-age=86400');
