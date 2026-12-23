@@ -2128,7 +2128,10 @@ function categoryToTags(categoryName){
   // "소설/시/희곡"처럼 여러 장르가 슬래시로 묶인 대분류명은 태그로 쓰기엔 부정확하니,
   // 더 구체적인(대하소설/한국소설 등) 하위 분류가 있으면 그걸 우선 사용
   const specific = parts.filter(p=>!p.includes('/'));
-  const useParts = specific.length>0 ? specific : parts.flatMap(p=>p.split('/'));
+  // 더 구체적인 하위 분류가 아예 없으면(예스24가 "소설/시/희곡" 같은 묶음 하나만
+  // 내려준 경우), 묶인 걸 전부 태그로 쪼개면 시/희곡이 아닌 책도 그렇게 태그가
+  // 붙어버려서 부정확함 - 묶음에서 가장 대표되는(맨 앞) 것 하나만 태그로 씀
+  const useParts = specific.length>0 ? specific : [parts[parts.length-1]].filter(Boolean).map(p=>p.split('/')[0]);
   const tags = useParts.map(t=>t.trim()).filter(Boolean);
   // 가장 구체적인(뒤쪽) 태그를 최대 4개까지
   return [...new Set(tags)].slice(-4);
