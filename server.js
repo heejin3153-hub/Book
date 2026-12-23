@@ -158,6 +158,15 @@ function extractGoogleBooksCategory(info) {
   return info.categories.filter(Boolean).join('>');
 }
 
+// 예스24 상세조회 item.contentDetail.bookIntroduction은 <b> 같은 HTML 태그와 \r\n이
+// 섞여 있는데, 화면 쪽은 이 값을 escapeHtml()로 이스케이프한 뒤 CSS white-space:pre-line
+// 으로 보여주는 순수 텍스트 취급이라(마크업을 실제로 렌더링하지 않음), 태그를 그대로
+// 두면 "<b>"가 글자 그대로 보임 - 태그는 제거하고 줄바꿈만 \n으로 통일함
+function cleanYes24Intro(html) {
+  if (!html) return '';
+  return html.replace(/<[^>]+>/g, '').replace(/\r\n/g, '\n').trim();
+}
+
 // 책 상세 정보(주로 페이지 수) 조회 API - 예스24(detail=Y)를 먼저 시도하고, 페이지 수를
 // 못 찾으면 Google Books API로 ISBN 조회해서 보완함
 // :itemId 자리에는 /api/search가 돌려준 isbn13이 들어옴(예전 알라딘 itemId와 이름만 같음)
@@ -192,7 +201,13 @@ app.get('/api/detail/:itemId', async (req, res) => {
         console.error('카테고리 보완용 구글북스 조회 오류:', e.message);
       }
     }
-    const result = { ...empty, pages: yes24.pages, publisher: yes24.publisher || '', categoryName };
+    const result = {
+      ...empty,
+      pages: yes24.pages,
+      publisher: yes24.publisher || '',
+      categoryName,
+      fullDescription: cleanYes24Intro(yes24.item && yes24.item.contentDetail && yes24.item.contentDetail.bookIntroduction)
+    };
     return res.json(debug ? { ...result, _debug: { yes24 } } : result);
   }
 
