@@ -129,6 +129,14 @@ async function fetchYes24Pages(isbn) {
 // 어떤 필드로 들어왔는지는 ?debug=1 응답의 _debug.yes24.item으로 직접 확인 가능함
 function extractYes24Category(item) {
   if (!item) return '';
+  // 실제 응답(?debug=1로 확인)에서 분야는 goodsSortNm 필드로 내려옴
+  // (예: "국내도서-소설/시/희곡") - '-'는 대분류/소분류 구분자라 categoryToTags()가
+  // 쓰는 '>' 구분자로 바꾸고, '/'는 "여러 장르가 묶인 분류"를 가리내는 의미라
+  // categoryToTags()의 하위 분류 처리를 위해 그대로 둠
+  if (typeof item.goodsSortNm === 'string' && item.goodsSortNm.trim()) {
+    return item.goodsSortNm.trim().replace(/\s*-\s*/g, '>');
+  }
+  // goodsSortNm이 없는 경우를 대비한 보조 후보들(실제 확인되진 않았지만 혹시 몰라 남겨둠)
   const candidates = [
     item.categoryName, item.category, item.categories, item.subject,
     item.saleCtgr, item.saleCtgryName, item.ctgryNm, item.categoryNm, item.adultCategoryName
@@ -139,7 +147,7 @@ function extractYes24Category(item) {
       const joined = c.filter(Boolean).join('>');
       if (joined) return joined;
     } else if (typeof c === 'string' && c.trim()) {
-      return c.trim().replace(/\s*(,|\/|>)\s*/g, '>');
+      return c.trim().replace(/\s*,\s*/g, '>');
     }
   }
   return '';
@@ -157,10 +165,9 @@ app.get('/api/detail/:itemId', async (req, res) => {
   const isbn = req.params.itemId;
   // ?debug=1 을 붙이면 예스24/구글북스가 왜 실패했는지(원본 응답 포함) 같이 돌려줌 -
   // 브라우저에서 /api/detail/{isbn}?debug=1 로 직접 열어서 확인하는 용도(임시 진단용).
-  // 원래는 NODE_ENV=production이면 막아뒀는데, 이 환경(클로드 세션)은 예스24/구글북스
-  // API에 직접 접근할 수 없어서 실제 배포 서버에서만 확인 가능함 - 카테고리 필드명 진단이
-  // 끝나면 다시 막을 예정(임시로 운영 환경에서도 열어둠)
-  const debug = req.query.debug === '1';
+  // 원본 응답(raw)에 민감한 내용은 없지만 운영 환경에서까지 누구나 열어볼 수 있게 둘
+  // 이유는 없어서 NODE_ENV=production이면 무시함(카테고리 필드명 진단은 끝남 - goodsSortNm)
+  const debug = req.query.debug === '1' && process.env.NODE_ENV !== 'production';
 
   const empty = {
     pages: 0, cover: '', isbn, publisher: '', categoryName: '',
