@@ -229,9 +229,13 @@
      줄바꿈 방향을 뒤집음(wrap-reverse) - 가로 방향은 그대로 왼쪽→오른쪽
      뒷판은 짙은 무광 차콜로 고정 - 선반(배경 그라데이션) 사이사이 빈 틈으로 이 색이 비쳐서
      책등 색이 선명하게 도드라져 보임 */
-  .bookcase-books{ display:flex; flex-wrap:wrap-reverse; align-items:flex-end; align-content:flex-start; border-radius:6px; background-color:var(--case-backwall); }
+  .bookcase-books{ display:flex; flex-wrap:wrap-reverse; align-items:flex-end; align-content:flex-start; border-radius:6px; background-color:var(--case-backwall); position:relative; }
   /* 책마다 키가 달라도 줄(단) 높이 자체는 항상 고정되도록 감싸는 칸 - 책은 바닥에 붙임 */
   .case-slot{ display:inline-flex; align-items:flex-end; flex-shrink:0; }
+  /* 안전망: 선반 무늬를 책들보다 늦게(맨 위에) 한 번 더 그려서, 어떤 경우에도(키 큰
+     책의 종이 윗면 등) 아래 줄 책이 위 칸 선반 앞면을 시각적으로 덮지 못하게 함.
+     책이 서는 투명 구간은 그대로 투명이라 책들은 평소처럼 다 보임 */
+  .bookcase-books .case-board-overlay{ position:absolute; inset:0; z-index:5; pointer-events:none; background-repeat:repeat-y; background-position:top left; }
   /* 책장에 꽂기는 책등 모서리를 또렷한 직각에 가깝게(1px) 하고 좌우 여백도 없애서
      책이 빽빽하게 꽂힌 느낌을 냄. overflow:visible은 아래 ::before(책 윗면 종이 단면)가
      책등 위로 살짝 튀어나오는 걸 자연스럽게 보여주기 위함 */
@@ -2783,8 +2787,17 @@ function renderBookcaseHtml(sorted){
   const panelScale = currentPanelScale();
   const style = getStackStyle();
   const tierH = Math.round(168 * panelScale);
+  // 종이 윗면 단면(::before)이 책 위로 튀어나오는 높이(CSS에서 top:-7px인 것과 맞춤) +
+  // 최소 여유 14px - 가장 키 큰 책(bookH가 tierH와 같아지는 경우)이라도 이 여유만큼은
+  // 항상 남겨둬서 종이 윗면이 바로 위 칸의 오크 선반과 절대 겹치지 않게 함
+  const topClearance = 7 + 14;
+  // 각 선반 칸의 실제 세로 공간(rowH)은 tierH보다 topClearance만큼 더 크게 잡되,
+  // 책 자체의 높이/두께 계산(bookH, spineWidthPx)은 전부 그대로 tierH 기준을 써서
+  // 다른 디자인(책 비율 등)에 영향이 없게 함 - 책은 이 칸 바닥에만 붙고
+  // (align-items:flex-end) 칸 위쪽의 topClearance는 항상 빈 공간으로 남음
+  const rowH = tierH + topClearance;
   // 책장 높이는 항상 실제 내용(줄 수)만큼만 - 억지로 빈 칸을 더 넣지 않음. 그래서
-  // 줄 수가 몇 개든 높이는 정확히 (줄 수*tierH + (줄 수-1)*boardH)가 되고, 선반
+  // 줄 수가 몇 개든 높이는 정확히 (줄 수*rowH + (줄 수-1)*boardH)가 되고, 선반
   // 무늬를 맨 위 기준으로 반복해도 매 줄 사이의 경계선과 항상 딱 들어맞음.
   // 선반 한 단을 다시 윗면(책이 닿는 밝은 오크 면)과 앞면(선반 두께, 어두운 오크
   // 면)으로 나눠서 두 면이 있는 매끈한 원목 선반처럼 보이게 함(나무결 줄무늬는 안 씀).
@@ -2793,18 +2806,18 @@ function renderBookcaseHtml(sorted){
   const topFaceH = Math.max(2, Math.round(boardHBase*0.55));
   const frontFaceH = Math.max(2, boardHBase-topFaceH) + Math.max(4, Math.round(5*panelScale));
   const boardH = topFaceH + frontFaceH;
-  const period = tierH + boardH;
+  const period = rowH + boardH;
   // 책이 서는 투명 구간이 끝나는 지점(선반 윗면이 시작되는 지점)엔 아주 옅은 접촉
   // 그림자를, 선반 앞면이 끝나는 지점(선반 아래쪽)엔 부드러운 드롭 섀도우를 깔아서
   // 다음 반복 구간의 투명한 책 자리와 이음매 없이 자연스럽게 이어지게 함
   const shadowFadeH = Math.min(3, topFaceH);
   const dropShadowH = Math.min(3, frontFaceH);
   const boardsBg = `repeating-linear-gradient(to bottom,
-    transparent 0px, transparent ${tierH-1}px,
-    rgba(0,0,0,0.22) ${tierH}px,
-    var(--shelf-top-a) ${tierH+shadowFadeH}px,
-    var(--shelf-top-b) ${tierH+topFaceH}px,
-    var(--shelf-front-a) ${tierH+topFaceH+1}px,
+    transparent 0px, transparent ${rowH-1}px,
+    rgba(0,0,0,0.22) ${rowH}px,
+    var(--shelf-top-a) ${rowH+shadowFadeH}px,
+    var(--shelf-top-b) ${rowH+topFaceH}px,
+    var(--shelf-front-a) ${rowH+topFaceH+1}px,
     var(--shelf-front-b) ${period-dropShadowH}px,
     transparent ${period}px)`;
   let html = `<div class="bookcase"><div class="bookcase-books" style="gap:${boardH}px 2px;background-image:${boardsBg};background-size:100% ${period}px;background-repeat:repeat-y;background-position:top left;">`;
@@ -2829,10 +2842,13 @@ function renderBookcaseHtml(sorted){
     const spineHtml = spineUnitHtml(book, tierH, style, '', extraStyle, '');
     // 책마다 높이가 달라지면 그 줄(flex-wrap 한 줄)의 실제 높이도 제일 큰 책 기준으로
     // 줄어들어서, 미리 계산해둔 선반 배경 간격(period)과 안 맞아 선반이 어긋나 보임 -
-    // 항상 단 높이(tierH)만큼의 "칸"으로 감싸서 줄 높이를 고정시킴(책은 그 안에서
-    // 바닥에 붙은 채 짧게 보임)
-    html += `<div class="case-slot" style="height:${tierH}px">${spineHtml}</div>`;
+    // 항상 칸 높이(rowH = tierH + topClearance)만큼의 "칸"으로 감싸서 줄 높이를
+    // 고정시킴(책은 그 안에서 바닥에 붙은 채 짧게 보이고, 칸 위쪽엔 가장 큰 책도
+    // 절대 넘지 못할 topClearance만큼의 빈 공간이 항상 남아 종이 윗면이 위 칸 선반과
+    // 겹치지 않음)
+    html += `<div class="case-slot" style="height:${rowH}px">${spineHtml}</div>`;
   });
+  html += `<div class="case-board-overlay" style="background-image:${boardsBg};background-size:100% ${period}px;"></div>`;
   html += `</div></div>`;
   return html;
 }
