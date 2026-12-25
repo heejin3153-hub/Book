@@ -46,7 +46,7 @@
     --danger:#e05252; --star:#f0ac1f; --green:#3fa88a;
     --radius:16px;
     --case-frame:#ded2ba; --case-board:#b89f78;
-    --review-card-bg:#f6f5fb; --quote-card-bg:#fdf9f0;
+    --review-card-bg:#f6f5fb; --quote-card-bg:#f8f8fc;
   }
   html[data-theme="dark"]{
     color-scheme: dark;
@@ -55,7 +55,7 @@
     --accent:#8080e8; --accent-soft:#26264a; --accent-dark:#a0a0f0;
     --danger:#f27272; --star:#f5bb45; --green:#57c397;
     --case-frame:#3a342a; --case-board:#241f18;
-    --review-card-bg:#20202e; --quote-card-bg:#211d17;
+    --review-card-bg:#20202e; --quote-card-bg:#1d1d27;
   }
   html[data-theme="light"]{ color-scheme: light; }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -463,8 +463,8 @@
   /* 페이지/챕터 입력칸을 작은 알약 배지처럼 보이게 함(기능은 그대로 유지). 인용문
      본문 위를 덮지 않도록 absolute가 아니라 카드 안쪽 일반 흐름에서 우측 정렬로
      둠(아이폰에서 글자 크기를 키워도 겹치지 않음) */
-  .quote-page-row{ display:flex; justify-content:flex-end; align-items:center; gap:3px; margin-left:auto; margin-bottom:8px; width:fit-content; background:var(--surface); border:1px solid var(--border-2); border-radius:20px; padding:3px 3px 3px 10px; box-shadow:0 1px 3px rgba(0,0,0,0.08); z-index:1; }
-  .quote-page-row input{ width:60px; flex:none; font-size:10.5px; }
+  .quote-page-row{ display:flex; justify-content:flex-end; align-items:center; gap:0; margin-left:auto; margin-bottom:8px; width:fit-content; background:var(--surface); border:1px solid var(--border-2); border-radius:999px; padding:3px 8px; box-shadow:0 1px 3px rgba(0,0,0,0.08); z-index:1; }
+  .quote-page-row input{ width:4.5ch; min-width:36px; flex:none; font-size:11px; text-align:center; }
   .quote-photo-preview{ margin:8px 0; border:1px solid var(--border-2); border-radius:8px; padding:6px; background:var(--surface); }
   .quote-photo-preview img{ display:block; width:100%; max-height:280px; object-fit:contain; border-radius:6px; background:#000; }
   .quote-photo-hint{ font-size:11px; color:var(--text-muted); text-align:center; margin-top:6px; }
@@ -476,14 +476,11 @@
   .extract-check{ flex-shrink:0; width:20px; height:20px; border-radius:50%; border:1.5px solid var(--border-2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--accent); background:var(--bg); }
   .extract-sentence-card.on .extract-check{ border-color:var(--accent); background:var(--accent); color:#fff; }
   .extract-text{ font-size:14px; line-height:1.5; color:var(--text); }
-  .p-insert-btn{ flex-shrink:0; width:auto; min-width:24px; height:20px; padding:0 5px; border-radius:10px; border:1px solid var(--border-2); background:var(--bg); color:var(--text-muted); font-size:9.5px; font-weight:700; font-style:normal; cursor:pointer; }
   .quote-entry textarea{ width:100%; border:none; background:transparent; font-size:14px; color:var(--text); padding:0; outline:none; resize:none; overflow:hidden; min-height:60px; font-family:'Inter',sans-serif; line-height:1.5; -webkit-appearance:none; appearance:none; }
-  /* 인용문 본문만 명조(세리프) 서체로 - 리뷰와 0.1초 만에 구분되게. 짧은 인용문은
-     내용만큼 자연스럽게 커지고, 긴 인용문은 240px까지만 커진 뒤 그 안에서
-     스크롤로 읽고 편집하게 함(글자가 잘려 보이던 문제 수정) */
-  .quote-entry .quote-text{ font-family:'Noto Serif KR',Georgia,serif; font-size:14.5px; line-height:1.75; max-height:240px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
-  .quote-entry .quote-text::-webkit-scrollbar{ width:4px; }
-  .quote-entry .quote-text::-webkit-scrollbar-thumb{ background:var(--border-2); border-radius:4px; }
+  /* 리뷰 칸과 톤이 섞이지 않게 인용문 영역은 테두리색만 구분했지만, 서체·크기는
+     리뷰와 통일해서 둘 다 같은 산세리프로 읽히게 함. 길이 제한 없이 글 길이에
+     맞춰 자유롭게 늘어남 */
+  .quote-entry .quote-text{ font-family:'Inter',-apple-system,'Malgun Gothic',sans-serif; font-size:14px; line-height:1.65; overflow-y:hidden; }
   .quote-entry .quote-mythought{ margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); min-height:40px; font-size:12.5px; color:var(--text-muted); font-family:'Inter',sans-serif; }
   .quote-actions{ display:flex; align-items:center; gap:12px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-2); }
   .quote-move{ background:none; border:none; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer; padding:4px 0; }
@@ -1485,7 +1482,6 @@ function renderQuotesContainer(){
     <div class="quote-entry" id="quoteEntry${i}">
       <div class="quote-page-row">
         <input type="text" inputmode="numeric" id="quotePage${i}" placeholder="p.152" value="${(q.page||'').replace(/"/g,'&quot;')}" oninput="updateQuote(${i},'page',this.value)">
-        <button type="button" class="p-insert-btn" onclick="insertPageP(${i})" title="p 입력">+p</button>
       </div>
       <textarea class="quote-text" placeholder="인상 깊었던 문장을 적어보세요 (위에서 사진으로 텍스트 선택 후 붙여넣기 가능)" oninput="updateQuote(${i},'text',this.value); autoGrowQuote(this)" onpaste="handleQuoteTextPaste(event,${i})">${(q.text||'')}</textarea>
       <div class="quote-tail-hint hidden" id="quoteTailHint${i}">꼬리표를 정리했어요(<span class="tail-removed-preview"></span>) · <button type="button" onclick="revertQuoteTail(${i})">되돌리기</button></div>
@@ -1677,21 +1673,20 @@ function addSelectedExtractedQuotes(){
 }
 // 글을 많이 쓸수록 칸이 늘어나도록 - 일단 auto로 줄였다가 실제 내용 높이(scrollHeight)만큼
 // 다시 늘림(줄였다 늘리지 않으면 글을 지웠을 때 칸이 줄지 않고 그대로 남아있게 됨).
-// 인용문 본문(.quote-text)만 240px까지만 커지고 그 이상은 칸 안에서 스크롤함 -
-// 나의 리뷰·내 생각 칸은 기존처럼 길이 제한 없이 계속 늘어남
+// 나의 리뷰·인용문·내 생각 칸 모두 길이 제한 없이 계속 늘어남
 function autoGrowQuote(el){
   if(!el) return;
   el.style.height = 'auto';
-  const maxH = el.classList.contains('quote-text') ? 240 : Infinity;
-  el.style.height = Math.min(el.scrollHeight, maxH) + 'px';
-  el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
+  el.style.height = el.scrollHeight + 'px';
 }
-// 인용문은 명조(Noto Serif KR) 웹폰트로 보이는데, 폰트가 늦게 로드되면 그 전엔
-// 대체 서체 기준으로 높이를 쟀을 수 있어서 실제 폰트가 적용된 뒤 높이가 모자랄 수
-// 있음 - 폰트 로딩이 끝나면 그 시점에 보이는 문구 칸들만 한 번 더 재줌
+// 폰트가 늦게 로드되면 그 전엔 대체 서체 기준으로 높이를 쟀을 수 있어서 실제
+// 폰트가 적용된 뒤 높이가 모자랄 수 있음 - 폰트 로딩이 끝나면 그 시점에 보이는
+// 리뷰·문구 칸들만 한 번 더 재줌
 if(document.fonts && document.fonts.ready){
   document.fonts.ready.then(()=>{
-    document.querySelectorAll('#modalTabReview:not(.hidden) .quote-entry textarea').forEach(autoGrowQuote);
+    if(document.getElementById('modalTabReview')?.classList.contains('hidden')) return;
+    autoGrowQuote(document.getElementById('reviewInput'));
+    document.querySelectorAll('#modalTabReview .quote-entry textarea').forEach(autoGrowQuote);
   });
 }
 // 사진으로 찍은 책 페이지에서 텍스트를 선택해 복사해오면(아이폰 Live Text 등), 실제
@@ -1818,21 +1813,6 @@ function revertQuoteTail(i){
   delete quotePasteRevert[i];
   renderQuotesContainer();
 }
-// 페이지 입력칸은 숫자 키패드(inputmode=numeric)로 바꿔서 빨리 칠 수 있게 했는데,
-// 숫자 키패드에는 글자가 없어서 "p.152" 처럼 p를 직접 못 침 - 커서 위치에 p를
-// 끼워넣는 작은 버튼으로 대신함(마침표/숫자는 숫자 키패드에서 그대로 입력 가능)
-function insertPageP(i){
-  const input = document.getElementById(`quotePage${i}`);
-  if(!input) return;
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? input.value.length;
-  const newVal = input.value.slice(0,start) + 'p' + input.value.slice(end);
-  input.value = newVal;
-  updateQuote(i, 'page', newVal);
-  input.focus();
-  const pos = start+1;
-  input.setSelectionRange(pos, pos);
-}
 function removeQuote(i){ if(!confirm('이 문구를 삭제할까요?')) return; currentQuotes.splice(i,1); renderQuotesContainer(); }
 function moveQuote(i, dir){
   const j = i+dir;
@@ -1892,10 +1872,14 @@ function switchModalTab(t){
   document.getElementById('modalTabBasic').classList.toggle('hidden', t!=='basic');
   document.getElementById('modalTabReview').classList.toggle('hidden', t!=='review');
   // 기본 정보 탭이 보일 때는 리뷰·문구 탭이 display:none이라 scrollHeight가 0으로
-  // 잡혀 높이가 덜 계산됐을 수 있음 - 리뷰·문구 탭으로 전환되는 순간 보이는
-  // 문구 칸들의 높이를 다시 재서 글자가 잘려 보이는 일이 없게 함
+  // 잡혀 높이가 덜 계산됐을 수 있음 - 리뷰·문구 탭으로 전환되는 순간(브라우저가
+  // display 변경을 실제로 반영한 다음 프레임에) 보이는 리뷰·문구 칸들의 높이를
+  // 다시 재서 글자가 잘려 보이는 일이 없게 함
   if(t==='review'){
-    document.querySelectorAll('#modalTabReview .quote-entry textarea').forEach(autoGrowQuote);
+    requestAnimationFrame(()=>{
+      autoGrowQuote(document.getElementById('reviewInput'));
+      document.querySelectorAll('#modalTabReview .quote-entry textarea').forEach(autoGrowQuote);
+    });
   }
 }
 function setStatus(s){
