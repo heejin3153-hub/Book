@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
 <!-- 노치/상태바 영역 색 - 테마 전환 시 applyTheme()이 #fafafa/#111114로 같이 바꿔줌.
      apple-mobile-web-app-capable(+status-bar-style)은 일부러 안 넣음 - 넣으면 iOS가
@@ -401,7 +401,10 @@
 
   .modal-back{ position:fixed; inset:0; background:rgba(24,24,27,0.4); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; overscroll-behavior:contain; touch-action:none; }
   @media(min-width:640px){ .modal-back{ align-items:center; padding:20px; } }
-  .card{ background:var(--surface); color:var(--text); width:100%; max-width:440px; border-radius:20px 20px 0 0; max-height:94vh; max-height:94dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.15); display:flex; flex-direction:column; overflow:hidden; touch-action:pan-y; }
+  .card{ position:relative; background:var(--surface); color:var(--text); width:100%; max-width:440px; border-radius:20px 20px 0 0; max-height:94vh; max-height:94dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.15); display:flex; flex-direction:column; overflow:hidden; touch-action:pan-y; }
+  /* ?vvdebug=1 로 접속했을 때만 보이는 임시 진단 오버레이 - 실기기에서 visualViewport
+     수치를 바로 눈으로 확인하기 위함. 평소엔 항상 hidden */
+  .vv-debug-overlay{ position:absolute; top:2px; left:2px; z-index:999; font-size:9px; line-height:1.3; color:#fff; background:rgba(0,0,0,0.65); padding:2px 6px; border-radius:4px; pointer-events:none; font-family:monospace; white-space:pre; }
   @media(min-width:640px){ .card{ border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,0.2); } }
   /* 책 추가/수정 모달은 입력 항목이 많아 다른 모달보다 위로 더 시원하게 채움 */
   #addModal .card{ height:92vh; height:92dvh; max-height:calc(100vh - env(safe-area-inset-top) - 16px); max-height:calc(100dvh - env(safe-area-inset-top) - 16px); }
@@ -691,6 +694,7 @@
 <!-- 책 추가/수정 모달 -->
 <div id="addModal" class="modal-back hidden">
   <div class="card">
+    <div id="vvDebugOverlay" class="vv-debug-overlay hidden"></div>
     <div class="card-top">
       <div class="modal-hero-wrap" id="modalHeroWrap"></div>
     </div>
@@ -1020,66 +1024,79 @@ function unlockBodyScroll(){
   }
 }
 
-// 아이폰(iOS Safari)은 키보드가 올라와도 window.innerHeight는 그대로라, 92dvh로 고정된
-// #addModal .card가 키보드 뒤로 가려짐 - visualViewport(키보드 높이만큼 실제로 줄어든
-// 보이는 영역)를 따라 카드 높이를 직접 줄여줘서 맨 아래(저장 버튼)까지 항상 스크롤해서
-// 볼 수 있게 함. 모달이 열릴 때 시작하고, 닫힐 때 반드시 리스너를 떼어 다음에 열리는
-// 다른 모달에 영향이 없게 함
-let addModalVvHandler = null;
+// 아이폰에서 position:fixed 모달의 top/height를 visualViewport 수치에 맞춰 JS로
+// 직접 흉내내는 방식은 iOS가 키보드를 올리며 visualViewport 자체를 밀어내는 시점이
+// 기기/상황마다 달라서 실기기에서 계속 모달 하단과 키보드 사이에 틈이 생겼음(여러 번
+// 확인). 대신 뷰포트 메타에 interactive-widget=resizes-content를 줘서, 키보드가
+// 올라오면 브라우저가 레이아웃 뷰포트 자체(따라서 92dvh, position:fixed;inset:0 등)를
+// 실제로 줄여주게 함 - 이러면 모달이 알아서 키보드 위에 자연스럽게 자리잡아서 더 이상
+// JS로 위치/높이를 직접 계산할 필요가 없음. 남은 건 키보드가 올라온 동안 히어로
+// 카드를 컴팩트하게 줄이는 것뿐이라, window.innerHeight(이제 키보드 크기만큼 같이
+// 줄어듦)를 모달이 열릴 때의 원래 높이와 비교해서 .keyboard-open만 토글해줌
+// ?vvdebug=1로 접속했을 때만, 실기기에서 window.innerHeight/visualViewport 수치를
+// 바로 눈으로 확인할 수 있게 모달 좌상단에 작게 표시함(평소엔 항상 숨김)
+const vvDebugEnabled = (new URLSearchParams(location.search)).get('vvdebug')==='1';
+function updateVvDebugOverlay(){
+  if(!vvDebugEnabled) return;
+  const el = document.getElementById('vvDebugOverlay');
+  if(!el) return;
+  const vv = window.visualViewport;
+  const ih = window.innerHeight;
+  const vh = vv ? Math.round(vv.height) : null;
+  const vt = vv ? Math.round(vv.offsetTop) : null;
+  const kb = vv ? Math.max(0, Math.round(ih - (vv.height+vv.offsetTop))) : null;
+  el.textContent = `ih:${ih} vv.h:${vh} vv.top:${vt} kb:${kb}`;
+  el.classList.remove('hidden');
+}
+let addModalFullHeight = 0;
+let addModalResizeHandler = null;
+let addModalFocusHandler = null;
+let addModalResyncTimers = [];
 function startAddModalKeyboardSync(){
-  if(!window.visualViewport) return;
-  stopAddModalKeyboardSync(); // 혹시 모를 중복 호출 시 이전 리스너가 남지 않게 함
+  stopAddModalKeyboardSync();
   const modal = document.getElementById('addModal');
-  const card = modal.querySelector('.card');
-  if(!card) return;
+  addModalFullHeight = window.innerHeight;
   const sync = ()=>{
-    const vv = window.visualViewport;
-    // 키보드가 올라오면 보이는 영역(vv.height)이 전체 창 높이보다 뚜렷하게 줄어듦
-    const keyboardOpen = vv.height < window.innerHeight*0.78;
-    if(keyboardOpen){
-      // #addModal은 기본 position:fixed;inset:0(= top/bottom 둘 다 0)인데, 여기에
-      // 명시적 top + height를 같이 주면 CSS가 서로 안 맞는(overconstrained) top/
-      // height/bottom 중 bottom을 무시해줘서, 실질적으로 그 top에 붙은 채 키보드
-      // 위 보이는 영역 높이(vv.height)만큼만 차지하게 됨 - 그 안에서
-      // align-items:flex-end인 카드가 바로 그 보이는 영역 맨 아래에 자연스럽게
-      // 붙어서, 더 이상 카드 하단(저장 버튼 등)이 키보드 뒤로 가려지지 않음.
-      // top을 0으로 고정하면 iOS가 키보드를 올리면서 visualViewport 자체를 아래로
-      // 밀어내는(offsetTop>0) 경우, 레이아웃 뷰포트 기준 0은 더 이상 화면에 보이는
-      // 영역의 맨 위가 아니게 되어 모달이 실제 보이는 영역보다 위쪽에 붙어버리고
-      // 그만큼 바닥 쪽엔 배경 페이지가 비쳐 보이는 틈이 생김 - visualViewport.
-      // offsetTop을 그대로 top에 반영해서 항상 실제 보이는 영역 기준으로 맞춤
-      const vh = Math.round(vv.height);
-      const top = Math.round(vv.offsetTop);
-      modal.style.top = top+'px';
-      modal.style.height = vh+'px';
-      const h = Math.max(200, vh - 8);
-      card.style.height = h+'px';
-      card.style.maxHeight = h+'px';
-      modal.classList.add('keyboard-open');
-    }else{
-      modal.style.top = '';
-      modal.style.height = '';
-      card.style.height = '';
-      card.style.maxHeight = '';
-      modal.classList.remove('keyboard-open');
-    }
+    const keyboardOpen = window.innerHeight < addModalFullHeight*0.78;
+    modal.classList.toggle('keyboard-open', keyboardOpen);
+    updateVvDebugOverlay();
   };
-  addModalVvHandler = sync;
-  window.visualViewport.addEventListener('resize', sync);
-  window.visualViewport.addEventListener('scroll', sync);
+  addModalResizeHandler = sync;
+  window.addEventListener('resize', sync);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', sync);
+    window.visualViewport.addEventListener('scroll', sync);
+  }
+  // 키보드가 열리고/닫히는 애니메이션이 끝난 직후의 최종 수치로 다시 한 번 맞추기
+  // 위해, 포커스가 바뀐 직후 150ms/350ms 뒤에 한 번씩 더 재확인함
+  addModalFocusHandler = ()=>{
+    addModalResyncTimers.forEach(clearTimeout);
+    addModalResyncTimers = [setTimeout(sync,150), setTimeout(sync,350)];
+  };
+  modal.addEventListener('focusin', addModalFocusHandler);
+  modal.addEventListener('focusout', addModalFocusHandler);
   sync();
 }
 function stopAddModalKeyboardSync(){
-  if(window.visualViewport && addModalVvHandler){
-    window.visualViewport.removeEventListener('resize', addModalVvHandler);
-    window.visualViewport.removeEventListener('scroll', addModalVvHandler);
-  }
-  addModalVvHandler = null;
   const modal = document.getElementById('addModal');
-  const card = modal.querySelector('.card');
-  modal.style.top = ''; modal.style.height = '';
-  if(card){ card.style.height=''; card.style.maxHeight=''; }
+  if(addModalResizeHandler){
+    window.removeEventListener('resize', addModalResizeHandler);
+    if(window.visualViewport){
+      window.visualViewport.removeEventListener('resize', addModalResizeHandler);
+      window.visualViewport.removeEventListener('scroll', addModalResizeHandler);
+    }
+  }
+  if(addModalFocusHandler){
+    modal.removeEventListener('focusin', addModalFocusHandler);
+    modal.removeEventListener('focusout', addModalFocusHandler);
+  }
+  addModalResyncTimers.forEach(clearTimeout);
+  addModalResyncTimers = [];
+  addModalResizeHandler = null;
+  addModalFocusHandler = null;
   modal.classList.remove('keyboard-open');
+  const dbg = document.getElementById('vvDebugOverlay');
+  if(dbg) dbg.classList.add('hidden');
 }
 
 let currentQuotes = [];
