@@ -204,24 +204,25 @@
      contain으로 바꿔서 표지 비율을 그대로 유지한 채 축소해서 보여주고(남는 자리는
      책 색으로 채움), 원본과 다르게 늘어나 보이지 않게 함 */
   .shelf-cover-fixed .shelf-spine-blur{ background-size:contain; background-repeat:no-repeat; }
-  /* 책 쌓기(가로로 눕혀진 모습)에서 책등 사진 테두리가 너무 딱 떨어져 보인다는 피드백에
-     맞춰, 눕히기 전 기준 좌우(=눕힌 뒤에는 위아래, 책 두께 방향) 가장자리를 살짝
-     페이드시켜서 아래 블러 배경(확대 없이 원본 비율 그대로)과 컬러가 자연스럽게
-     이어지게 함 - 배경을 확대하면 오히려 어색해 보여서 확대는 넣지 않음. 블러 반경을
-     기본(6px)보다 훨씬 크게 줘서 바코드/로고 같은 또렷한 무늬가 "흐릿한 복사본"처럼
-     비치지 않고 색상만 부드럽게 퍼진 것처럼 보이게 함 */
-  #shelfRow .shelf-spine img{
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
-  }
   /* 책 쌓기는 .lay-rotate 전체가 회전(transform)돼 있는데, 그 안에서 음수 inset으로
      상자보다 크게 튀어나온 블러 레이어(위 기본값 inset:-8px)가 있으면 iOS Safari가
      overflow:hidden 클리핑을 무시해서 그 튀어나온 부분이 그대로 보이는 버그가 있었음.
      튀어나오는 부분 자체를 없애고(inset:0, 상자 크기에 딱 맞춤), clip-path도 그에 맞춰
-     보정 없이(0) 둥근 모서리(6px)만 적용함 */
-  #shelfRow .shelf-spine-blur{ inset:0; -webkit-clip-path: inset(0 round 4px); clip-path: inset(0 round 4px); filter: blur(4px) saturate(1.1); }
-  /* 책 쌓기 모드는 책등 모서리를 기본값(4px)보다 살짝 더 둥글게 */
-  #shelfRow .shelf-spine{ border-radius:4px; }
+     보정 없이(0) 둥근 모서리만 적용함 */
+  #shelfRow .shelf-spine-blur{ inset:0; -webkit-clip-path: inset(0 round 1px); clip-path: inset(0 round 1px); filter: blur(4px) saturate(1.1); }
+  /* 실제 책등 사진이 있을 땐(표지 대체가 아닐 때) 블러 배경이 사진 가장자리에 비쳐
+     보이지 않도록 아예 숨김 - 사진 원본이 흐려지지 않고 선명하게 보이게 함.
+     표지로 대체한 책(.shelf-cover-fixed)은 기존처럼 블러 배경을 그대로 유지함 */
+  #shelfRow .shelf-spine:not(.shelf-cover-fixed) .shelf-spine-blur{ display:none; }
+  /* 책등 모서리를 또렷한 직각에 가깝게(1px) 맞추고 좌우 여백도 없애서 책이 빽빽하게
+     꽂힌 느낌을 냄 - 책장 꽂기(.bookcase-books)와 통일된 느낌 */
+  #shelfRow .shelf-spine{ padding:0; border-radius:1px; }
+  /* 책등 위 가로줄/과한 효과 없이, 쌓인 책 사이가 살짝 구분되도록 아주 옅은 좌우
+     가장자리 음영만 얹음 */
+  #shelfRow .shelf-spine::after{
+    content:''; position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit;
+    background:linear-gradient(to right, rgba(0,0,0,0.08) 0%, transparent 6%, transparent 92%, rgba(0,0,0,0.12) 100%);
+  }
   .shelf-fallback{ display:flex; align-items:center; justify-content:center; }
   /* text-orientation:mixed는 숫자/영문만 따로 90도 돌리는데, 전체를 한 번 더 돌리는 우리 구조에서는
      그게 이중으로 돌아가 뒤집혀 보임 - upright로 통일해서 전체가 딱 한 번만 돌아가게 함 */
@@ -2799,10 +2800,10 @@ function renderBookcaseHtml(sorted){
   const panelScale = currentPanelScale();
   const style = getStackStyle();
   const tierH = Math.round(168 * panelScale);
-  // 종이 윗면 단면(::before)이 책 위로 튀어나오는 높이(CSS에서 top:-7px인 것과 맞춤) +
-  // 최소 여유 14px - 가장 키 큰 책(bookH가 tierH와 같아지는 경우)이라도 이 여유만큼은
-  // 항상 남겨둬서 종이 윗면이 바로 위 칸의 오크 선반과 절대 겹치지 않게 함
-  const topClearance = 7 + 14;
+  // 종이 윗면 단면(::before, height:8px)의 전체 높이 + 최소 여유 14px - 가장 키 큰
+  // 책(bookH가 tierH와 같아지는 경우)이라도 이 여유만큼은 항상 남겨둬서 종이 윗면이
+  // 바로 위 칸의 오크 선반과 절대 겹치지 않게 함
+  const topClearance = 8 + 14;
   // 각 선반 칸의 실제 세로 공간(rowH)은 tierH보다 topClearance만큼 더 크게 잡되,
   // 책 자체의 높이/두께 계산(bookH, spineWidthPx)은 전부 그대로 tierH 기준을 써서
   // 다른 디자인(책 비율 등)에 영향이 없게 함 - 책은 이 칸 바닥에만 붙고
