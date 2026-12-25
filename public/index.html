@@ -398,6 +398,8 @@
   .modal-tabs{ display:flex; gap:6px; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:4px; margin-bottom:16px; }
   .modal-tab{ flex:1; background:none; border:none; color:var(--text-muted); font-size:13px; font-weight:700; padding:9px 8px; cursor:pointer; border-radius:9px; }
   .modal-tab.active{ color:var(--text); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,0.04); }
+  .tab-count-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:5px; border-radius:999px; font-size:10.5px; font-weight:700; background:var(--border-2); color:var(--text-muted); vertical-align:middle; }
+  .modal-tab.active .tab-count-badge{ background:var(--accent-soft); color:var(--accent-dark); }
 
   /* 책 수정 모달 상단 히어로 헤더 - 추가 모드는 간단한 타이틀만, 수정 모드는 표지+제목+메타+별점.
      닫기(×) 버튼은 둘 다 헤더 안쪽에 포함시켜서 카드 바깥에 따로 뜨지 않게 함 */
@@ -419,7 +421,9 @@
   /* 표지를 눌러서 바꿀 수 있다는 걸 알 수 있게 작은 편집 배지를 겹쳐 둠 */
   .modal-hero-cover-badge{ position:absolute; bottom:-4px; right:-4px; width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(0,0,0,0.3); }
   .modal-hero-cover-badge svg{ width:11px; height:11px; }
-  .modal-hero-info{ min-width:0; flex:1; }
+  /* 우측 상단에 떠 있는 닫기(×)/다시검색/정보 아이콘 칼럼과 겹치지 않게, 제목 줄의
+     폭 자체를 그 칼럼 너비만큼 미리 줄여둠(세로 위치와 무관하게 항상 안전) */
+  .modal-hero-info{ min-width:0; flex:1; padding-right:42px; }
   .modal-hero-title-row{ display:flex; align-items:flex-start; gap:4px; cursor:pointer; margin-bottom:5px; }
   .modal-hero-title{ flex:1; min-width:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; margin-bottom:0; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .modal-hero-title-input{ flex:1; min-width:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; border:none; border-bottom:1.5px solid var(--accent); background:transparent; padding:0 0 2px; outline:none; font-family:'Inter',sans-serif; }
@@ -440,7 +444,7 @@
   .field-row .field input{ text-align:center; }
   .field label{ display:block; font-size:10.5px; letter-spacing:0.02em; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:6px; }
   /* 페이지 수/태그 라벨 줄 높이를 맞춰서 두 입력칸 시작선이 어긋나지 않게 함 */
-  .field-label-row, #pagesLabel{ min-height:22px; display:flex; align-items:center; }
+  .field-label-row, .stat-field-label{ min-height:22px; display:flex; align-items:center; }
   .field-label-row{ justify-content:space-between; margin-bottom:6px; }
   .field-label-row label{ margin-bottom:0; }
   .tag-fetch-btn{ background:var(--accent-soft); border:none; border-radius:20px; padding:4px 11px; font-size:10.5px; letter-spacing:0.02em; font-weight:700; color:var(--accent-dark); cursor:pointer; text-transform:none; }
@@ -460,7 +464,10 @@
   .field input[type="date"]{ min-width:0; padding:11px 10px; text-align:center; }
   /* 페이지 수/날짜/읽은 기간 배지의 높이를 모두 맞춰서 줄이 흔들리지 않게 함 */
   #pagesInput, .field input[type="date"], .read-duration-badge{ height:42px; box-sizing:border-box; font-size:14px; }
-  #pagesInput{ text-align:center; padding:9px; }
+  /* number 타입의 기본 스피너(▲▼)가 오른쪽 자리를 차지해서 숫자가 가운데보다
+     왼쪽으로 치우쳐 보였음 - 스피너를 완전히 없애고 순수하게 중앙 정렬만 남김 */
+  #pagesInput{ text-align:center; padding:0 12px; -moz-appearance:textfield; appearance:textfield; }
+  #pagesInput::-webkit-outer-spin-button, #pagesInput::-webkit-inner-spin-button{ -webkit-appearance:none; appearance:none; margin:0; }
   .read-duration-badge{ display:flex; align-items:center; justify-content:center; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); color:var(--text-muted); font-weight:700; }
   .field textarea{ resize:vertical; min-height:96px; font-size:14px; line-height:1.5; }
   /* 나의 리뷰(감상)는 연한 틴트 배경의 메모 카드로, 아래 인상 깊은 문구(인용구)와
@@ -545,7 +552,10 @@
   .img-mgr-actions{ display:flex; gap:6px; }
   .img-mgr-actions button{ flex:1; background:var(--bg); border:1.5px solid var(--border-2); color:var(--text); border-radius:10px; padding:9px 4px; font-size:11.5px; font-weight:700; cursor:pointer; }
   .img-mgr-actions button.danger{ color:var(--danger); border-color:#f3c9c9; }
-  .img-mgr-actions button:disabled{ opacity:0.5; cursor:default; }
+  .img-mgr-actions button:disabled{ opacity:0.4; cursor:default; }
+  /* 지울 이미지가 없을 때는 빨간색 "삭제"가 아니라 그냥 연한 회색으로 비활성 표시 */
+  .img-mgr-actions button.danger:disabled{ color:var(--text-muted); border-color:var(--border-2); }
+  .refresh-icon{ width:15px; height:15px; vertical-align:-3px; margin-right:4px; }
   /* 예전 형광펜 기능으로 저장된 문구는 .qf-quote-text/.today-quote-text 안에서
      계속 색이 보이게 유지함(과거 데이터 보존용) - 새로 칠하는 UI 자체는 제거함 */
   .qf-quote-text mark, .today-quote-text mark{ border-radius:3px; padding:1px 0; color:#2b2b2b; }
@@ -651,7 +661,7 @@
 
     <div class="modal-tabs">
       <button type="button" class="modal-tab active" id="modalTabBasicBtn" onclick="switchModalTab('basic')">기본 정보</button>
-      <button type="button" class="modal-tab" id="modalTabReviewBtn" onclick="switchModalTab('review')">문구</button>
+      <button type="button" class="modal-tab" id="modalTabReviewBtn" onclick="switchModalTab('review')">인용문<span class="tab-count-badge hidden" id="quoteTabBadge">0</span></button>
     </div>
 
     <div id="modalTabBasic">
@@ -691,8 +701,8 @@
       <div class="field" id="dateField"><label>완독 날짜</label><input id="dateInput" type="date"></div>
     </div>
     <div class="field-row">
-      <div class="field" id="pagesField"><label id="pagesLabel">페이지 수</label><input id="pagesInput" type="number" placeholder="예: 472" min="1" inputmode="numeric"></div>
-      <div class="field" id="readDurationField"><label>읽은 기간</label><div class="read-duration-badge" id="readDurationBadge">-</div></div>
+      <div class="field" id="pagesField"><label id="pagesLabel" class="stat-field-label">페이지 수</label><input id="pagesInput" type="number" placeholder="예: 472" min="1" inputmode="numeric"></div>
+      <div class="field" id="readDurationField"><label class="stat-field-label">읽은 기간</label><div class="read-duration-badge" id="readDurationBadge">-</div></div>
     </div>
     <div class="field" id="tagsField">
       <div class="field-label-row"><label>태그 / 장르</label><button type="button" class="tag-fetch-btn" id="tagFetchBtn" onclick="fetchTagsFromApi()">불러오기</button></div>
@@ -747,7 +757,7 @@
       <button class="card-close" onclick="closeSpineManagerModal()">&times;</button>
     </div>
     <div class="card-body">
-      <button type="button" class="btn-secondary" onclick="imgMgrFetchBoth()" id="imgMgrFetchBothBtn">↻ 둘 다 새로 불러오기</button>
+      <button type="button" class="btn-secondary" onclick="imgMgrFetchBoth()" id="imgMgrFetchBothBtn"><svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span id="imgMgrFetchBothLabel">둘 다 새로 불러오기</span></button>
       <div class="card-divider"></div>
       <div class="img-mgr-section">
         <div class="img-mgr-head">표지 이미지</div>
@@ -755,7 +765,7 @@
         <div class="img-mgr-actions">
           <button type="button" onclick="imgMgrFetchCover()" id="imgMgrCoverFetchBtn">새로 불러오기</button>
           <button type="button" onclick="imgMgrUrlPrompt('cover')">URL 직접 입력</button>
-          <button type="button" class="danger" onclick="imgMgrDelete('cover')">삭제</button>
+          <button type="button" class="danger" id="imgMgrCoverDeleteBtn" onclick="imgMgrDelete('cover')">삭제</button>
         </div>
       </div>
       <div class="card-divider"></div>
@@ -765,7 +775,7 @@
         <div class="img-mgr-actions">
           <button type="button" onclick="imgMgrFetchSpine()" id="imgMgrSpineFetchBtn">새로 불러오기</button>
           <button type="button" onclick="imgMgrUrlPrompt('spine')">URL 직접 입력</button>
-          <button type="button" class="danger" onclick="imgMgrDelete('spine')">삭제</button>
+          <button type="button" class="danger" id="imgMgrSpineDeleteBtn" onclick="imgMgrDelete('spine')">삭제</button>
         </div>
       </div>
     </div>
@@ -1592,12 +1602,13 @@ function renderQuotesContainer(){
   el.querySelectorAll('.quote-entry').forEach(observeQuoteGrow);
   updateQuoteTabLabel();
 }
-// 두 번째 탭 이름에 인용문 개수를 실시간으로 보여줌("문구" / "문구 3")
+// 두 번째 탭("인용문") 옆 알약 배지에 개수를 실시간으로 보여줌 - 0개면 숨김
 function updateQuoteTabLabel(){
-  const btn = document.getElementById('modalTabReviewBtn');
-  if(!btn) return;
+  const badge = document.getElementById('quoteTabBadge');
+  if(!badge) return;
   const n = currentQuotes.length;
-  btn.textContent = n>0 ? `문구 ${n}` : '문구';
+  badge.textContent = n;
+  badge.classList.toggle('hidden', n===0);
 }
 let quoteGrowObserver = null;
 function observeQuoteGrow(entryEl){
@@ -2245,6 +2256,11 @@ function renderSpineManagerPreviews(){
       ? `<img src="${selectedSpineImage}">`
       : `<div class="img-mgr-empty">책등 이미지 없음(표지로 대체 중)</div>`;
   }
+  // 이미지가 없을 때 삭제 버튼을 눌러도 의미가 없으니 비활성화해서 바로 알 수 있게 함
+  const coverDelBtn = document.getElementById('imgMgrCoverDeleteBtn');
+  if(coverDelBtn) coverDelBtn.disabled = !selectedCover;
+  const spineDelBtn = document.getElementById('imgMgrSpineDeleteBtn');
+  if(spineDelBtn) spineDelBtn.disabled = !selectedSpineImage;
 }
 // 이미지 관리 창의 변경은 "저장하기"를 거치지 않고 바로 그 책에 반영·동기화함
 // (기존 clearSpineImage()가 하던 방식과 동일) - 히어로 카드도 즉시 새로 그림
@@ -2305,9 +2321,11 @@ async function imgMgrFetchSpine(){
 }
 async function imgMgrFetchBoth(){
   const btn = document.getElementById('imgMgrFetchBothBtn');
-  if(btn){ btn.disabled=true; btn.textContent='불러오는 중...'; }
+  const label = document.getElementById('imgMgrFetchBothLabel');
+  if(btn){ btn.disabled=true; }
+  if(label){ label.textContent='불러오는 중...'; }
   try{ await imgMgrFetchCover(); await imgMgrFetchSpine(); }
-  finally{ if(btn){ btn.disabled=false; btn.textContent='↻ 둘 다 새로 불러오기'; } }
+  finally{ if(btn){ btn.disabled=false; } if(label){ label.textContent='둘 다 새로 불러오기'; } }
 }
 function imgMgrUrlPrompt(kind){
   const book = books.find(b=>b.id===editingId);
