@@ -209,14 +209,22 @@
      overflow:hidden 클리핑을 무시해서 그 튀어나온 부분이 그대로 보이는 버그가 있었음.
      튀어나오는 부분 자체를 없애고(inset:0, 상자 크기에 딱 맞춤), clip-path도 그에 맞춰
      보정 없이(0) 둥근 모서리만 적용함 */
-  #shelfRow .shelf-spine-blur{ inset:0; -webkit-clip-path: inset(0 round 1px); clip-path: inset(0 round 1px); filter: blur(4px) saturate(1.1); }
+  #shelfRow .shelf-spine-blur{ inset:0; -webkit-clip-path: inset(0 round 2px); clip-path: inset(0 round 2px); filter: blur(4px) saturate(1.1); }
   /* 실제 책등 사진이 있을 땐(표지 대체가 아닐 때) 블러 배경이 사진 가장자리에 비쳐
      보이지 않도록 아예 숨김 - 사진 원본이 흐려지지 않고 선명하게 보이게 함.
      표지로 대체한 책(.shelf-cover-fixed)은 기존처럼 블러 배경을 그대로 유지함 */
   #shelfRow .shelf-spine:not(.shelf-cover-fixed) .shelf-spine-blur{ display:none; }
-  /* 책등 모서리를 또렷한 직각에 가깝게(1px) 맞추고 좌우 여백도 없애서 책이 빽빽하게
-     꽂힌 느낌을 냄 - 책장 꽂기(.bookcase-books)와 통일된 느낌 */
-  #shelfRow .shelf-spine{ padding:0; border-radius:1px; }
+  /* 자연스러운 무광 종이책 느낌 - 모서리는 버튼처럼 둥글지 않게 아주 살짝만(2px),
+     흰 배경 위에서 흰 책등이 묻히지 않도록 아주 옅은 윤곽선을 깔고, 광택/하이라이트/
+     원통형 그라데이션 없이 아래쪽으로만 짧은 그림자 + 아랫단에 옅은 음영만 줌(책이
+     선반 위에 자연스럽게 놓인 느낌) - 사진 원본 색감은 그대로 둠 */
+  #shelfRow .shelf-spine{
+    padding:0; border-radius:2px;
+    box-shadow:
+      inset 0 0 0 0.5px rgba(0,0,0,0.08),
+      inset 0 -2px 2px rgba(0,0,0,0.08),
+      0 2px 2px rgba(0,0,0,0.14);
+  }
   /* 책등 위 가로줄/과한 효과 없이, 쌓인 책 사이가 살짝 구분되도록 아주 옅은 좌우
      가장자리 음영만 얹음 */
   #shelfRow .shelf-spine::after{
@@ -587,12 +595,12 @@
   .quote-item .src{ display:block; font-size:11px; color:var(--text-muted); font-weight:600; margin-top:6px; }
   .quote-item .mythought-label{ font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.02em; margin-top:12px; margin-bottom:4px; }
   .quote-item .mythought{ padding:10px 12px; background:var(--accent-soft); border-radius:8px; font-size:12.5px; color:var(--text); line-height:1.6; white-space:pre-line; }
-  .star-picker{ position:relative; display:inline-block; font-size:30px; letter-spacing:5px; cursor:pointer; line-height:1; -webkit-user-select:none; user-select:none; }
-  .star-picker .bg{ color:var(--border-2); }
-  .star-picker .fg{ position:absolute; top:0; left:0; overflow:hidden; color:var(--star); white-space:nowrap; width:0%; }
-  .star-display{ position:relative; display:inline-block; font-size:11px; letter-spacing:1px; line-height:1; }
-  .star-display .bg{ color:var(--border-2); }
-  .star-display .fg{ position:absolute; top:0; left:0; overflow:hidden; color:var(--star); white-space:nowrap; }
+  /* 별 5개를 글자(★)가 아니라 개별 SVG로 그려서, 반별(0.5)이 글자 자간 때문에 생기는
+     오차 없이 그 별 자체의 정확히 50% 지점에서 잘리게 함 */
+  .star-picker{ display:inline-flex; align-items:center; gap:6px; cursor:pointer; -webkit-user-select:none; user-select:none; }
+  .star-picker .star-icon{ width:28px; height:28px; display:block; }
+  .star-display{ display:inline-flex; align-items:center; gap:2px; }
+  .star-display .star-icon{ width:11px; height:11px; display:block; }
 
   .btn-row{ display:flex; gap:8px; margin-top:6px; }
   .btn-add{ flex:1; background:var(--accent); color:#fff; border:none; border-radius:12px; padding:14px; font-size:14px; font-weight:700; cursor:pointer; }
@@ -733,9 +741,7 @@
     <div class="field hidden" id="pausedDateField"><label>이번에 멈춘 날짜</label><input id="pausedDateInput" type="date" oninput="updateOpenPauseFrom(this.value)"></div>
     <div class="field hidden" id="resumeDateField"><label>다시 읽기 시작한 날짜</label><input id="resumeDateInput" type="date"></div>
     <div class="field" id="ratingField"><label>별점 <span id="ratingLabel" style="text-transform:none;color:var(--text);font-weight:600"></span></label>
-      <div class="star-picker" id="starPicker" onclick="pickStar(event)">
-        <span class="bg">★★★★★</span><span class="fg" id="starFg">★★★★★</span>
-      </div>
+      <div class="star-picker" id="starPicker" onclick="pickStar(event)"></div>
     </div>
     <div class="field" id="reviewField"><label>나의 리뷰</label><textarea id="reviewInput" placeholder="이 책에 대한 생각을 남겨보세요 (선택)" oninput="autoGrowQuote(this)"></textarea></div>
     <button class="btn-secondary hidden" id="finishBtn" onclick="finishReading()">📖 지금 완독으로 표시하기</button>
@@ -1139,10 +1145,28 @@ function heightObjectLabel(totalPages,bookCount){
 function escapeHtml(str){
   return String(str||'').replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+let starIconUidSeq = 0;
+const STAR_ICON_PATH = 'M12 2L14.9 8.26L21.8 9.27L16.9 14.14L18.09 21L12 17.77L5.91 21L7.09 14.14L2.21 9.27L9.1 8.26L12 2Z';
+// 별 5개를 개별 SVG로 그림 - 반별(0.5)은 그 별 전용 clipPath로 아이콘 자체의 정확히
+// 50% 너비만 잘라서 채우므로, 글자 자간 오차 없이 항상 정중앙에서 반쪽으로 잘림
+function starIconsHtml(rating){
+  rating = Math.max(0, Math.min(5, rating||0));
+  let html = '';
+  for(let i=0;i<5;i++){
+    const fillAmount = Math.max(0, Math.min(1, rating-i));
+    let fg = '';
+    if(fillAmount>=1){
+      fg = `<path d="${STAR_ICON_PATH}" fill="var(--star)"/>`;
+    }else if(fillAmount>0){
+      const uid = 'starClip'+(starIconUidSeq++);
+      fg = `<clipPath id="${uid}"><rect x="0" y="0" width="${24*fillAmount}" height="24"/></clipPath><path d="${STAR_ICON_PATH}" fill="var(--star)" clip-path="url(#${uid})"/>`;
+    }
+    html += `<svg class="star-icon" viewBox="0 0 24 24"><path d="${STAR_ICON_PATH}" fill="var(--border-2)"/>${fg}</svg>`;
+  }
+  return html;
+}
 function starHtml(rating){
-  rating = rating||0;
-  const pct = Math.max(0, Math.min(100, (rating/5)*100));
-  return `<span class="star-display"><span class="bg">★★★★★</span><span class="fg" style="width:${pct}%">★★★★★</span></span>`;
+  return `<span class="star-display">${starIconsHtml(rating)}</span>`;
 }
 function toLocalDateStr(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
 
@@ -1592,8 +1616,7 @@ function pickStar(e){
   renderStars();
 }
 function renderStars(){
-  const pct = Math.max(0, Math.min(100, (currentRating/5)*100));
-  document.getElementById('starFg').style.width = pct+'%';
+  document.getElementById('starPicker').innerHTML = starIconsHtml(currentRating);
   document.getElementById('ratingLabel').textContent = currentRating>0 ? `${currentRating}` : '';
 }
 
