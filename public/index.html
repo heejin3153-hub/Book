@@ -45,7 +45,10 @@
     --accent:#5b5bd6; --accent-soft:#eeeeff; --accent-dark:#4747b8;
     --danger:#e05252; --star:#f0ac1f; --green:#3fa88a;
     --radius:16px;
-    --case-frame:#ded2ba; --case-board:#b89f78;
+    /* 책장에 꽂기(.bookcase)는 실제 사진처럼 보이는 게 목적이라, 앱 라이트/다크 테마와
+       무관하게 항상 같은 색(차콜 철제 프레임 + 오크 선반 + 짙은 뒷판)으로 고정함 */
+    --case-frame-a:#3f4247; --case-frame-b:#2f3236; --case-backwall:#1d2025;
+    --shelf-top-a:#c4a37d; --shelf-top-b:#a3815b; --shelf-front-a:#94724e; --shelf-front-b:#7a5c3d;
     --review-card-bg:#f6f5fb; --quote-card-bg:#f8f8fc;
   }
   html[data-theme="dark"]{
@@ -54,7 +57,6 @@
     --text:#eeeef0; --text-muted:#9494a0;
     --accent:#8080e8; --accent-soft:#26264a; --accent-dark:#a0a0f0;
     --danger:#f27272; --star:#f5bb45; --green:#57c397;
-    --case-frame:#3a342a; --case-board:#241f18;
     --review-card-bg:#20202e; --quote-card-bg:#1d1d27;
   }
   html[data-theme="light"]{ color-scheme: light; }
@@ -221,18 +223,38 @@
   /* 책장에 꽂기 - 실제 책장처럼 모던하고 심플한 색의 케이스 안에, 고정 높이의 여러 단으로
      나눠 책을 세워서 꽂음. 단 사이 선반은 배경 그라데이션으로만 표현해서(실제 DOM을
      여러 단으로 안 나눠도 됨) 책이 늘어나면 flex-wrap이 알아서 다음 단으로 넘김 */
-  .bookcase{ background:var(--case-frame); border-radius:14px; padding:10px; box-sizing:border-box; }
+  /* 차콜 철제 프레임 - 은은한 대각 광택만 주고 과한 텍스처는 넣지 않음 */
+  .bookcase{ background:linear-gradient(145deg, var(--case-frame-a), var(--case-frame-b)); border-radius:14px; padding:10px; box-sizing:border-box; }
   /* 맨 아래 칸부터 왼쪽에서 오른쪽으로 채우고, 그 칸이 차면 바로 위 칸으로 넘어가도록
-     줄바꿈 방향을 뒤집음(wrap-reverse) - 가로 방향은 그대로 왼쪽→오른쪽 */
-  .bookcase-books{ display:flex; flex-wrap:wrap-reverse; align-items:flex-end; align-content:flex-start; border-radius:6px; }
+     줄바꿈 방향을 뒤집음(wrap-reverse) - 가로 방향은 그대로 왼쪽→오른쪽
+     뒷판은 짙은 무광 차콜로 고정 - 선반(배경 그라데이션) 사이사이 빈 틈으로 이 색이 비쳐서
+     책등 색이 선명하게 도드라져 보임 */
+  .bookcase-books{ display:flex; flex-wrap:wrap-reverse; align-items:flex-end; align-content:flex-start; border-radius:6px; background-color:var(--case-backwall); }
   /* 책마다 키가 달라도 줄(단) 높이 자체는 항상 고정되도록 감싸는 칸 - 책은 바닥에 붙임 */
   .case-slot{ display:inline-flex; align-items:flex-end; flex-shrink:0; }
-  /* 책장에 꽂기는 한 단에 책이 훨씬 여러 권 붙어있어서, 책 쌓기와 같은 두께의 블러
-     테두리를 쓰면 여백이 누적되어 훨씬 두꺼워 보임 - 좌우 여백을 더 줄임 */
-  .bookcase-books .shelf-spine{ padding:0 1px; }
+  /* 책장에 꽂기는 책등 모서리를 또렷한 직각에 가깝게(1px) 하고 좌우 여백도 없애서
+     책이 빽빽하게 꽂힌 느낌을 냄. overflow:visible은 아래 ::before(책 윗면 종이 단면)가
+     책등 위로 살짝 튀어나오는 걸 자연스럽게 보여주기 위함 */
+  .bookcase-books .shelf-spine{ padding:0; border-radius:1px; overflow:visible; }
+  /* 책 윗면(종이 단면) - 줄무늬 없이 매끈한 크림→베이지 그라데이션 + 살짝 뒤쪽이
+     어두워지는 음영만 줌. skewX로 살짝 기울여 원근감을 냄. 책등과 1px 겹쳐서 이어 붙임 */
+  .bookcase-books .shelf-spine::before{
+    content:''; position:absolute; top:-7px; left:0; width:100%; height:8px;
+    background:
+      linear-gradient(to bottom, rgba(0,0,0,0.10), transparent 55%),
+      linear-gradient(to right, #f4f1ea, #dcd6c9);
+    transform:skewX(-20deg); transform-origin:bottom left;
+    border-radius:1px 1px 0 0; z-index:2; pointer-events:none;
+  }
+  /* 책등 좌우 가장자리에만 아주 옅은 음영을 더해 입체감을 냄 - 가로줄/장식선은 없음 */
+  .bookcase-books .shelf-spine::after{
+    content:''; position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:inherit;
+    background:linear-gradient(to right, rgba(0,0,0,0.12) 0%, transparent 6%, transparent 90%, rgba(0,0,0,0.16) 100%);
+  }
   /* 책등 이미지가 없는 책(색+제목 막대)의 폭이 책 쌓기보다 좁아진 만큼, 볼드체라 크기를
      줄여도 잘 읽혀서 글씨 크기도 같이 줄임 */
-  .bookcase-books .shelf-title{ font-size:10px; }
+  /* 세로쓰기 글자끼리 바짝 붙어 겹쳐 보이던 것 방지 - 자간을 살짝 벌리고 줄 높이도 넉넉히 줌 */
+  .bookcase-books .shelf-title{ font-size:10px; letter-spacing:0.1em; line-height:1.25; }
   .bookcase-books .shelf-title-overlay{ font-size:13px; }
 
   .empty-shelf{ text-align:center; color:var(--text-muted); font-size:13px; line-height:1.7; padding:40px 10px; border:1.5px dashed var(--border-2); border-radius:12px; font-weight:500; }
@@ -377,6 +399,8 @@
   .modal-tabs{ display:flex; gap:6px; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:4px; margin-bottom:16px; }
   .modal-tab{ flex:1; background:none; border:none; color:var(--text-muted); font-size:13px; font-weight:700; padding:9px 8px; cursor:pointer; border-radius:9px; }
   .modal-tab.active{ color:var(--text); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,0.04); }
+  .tab-count-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:5px; border-radius:999px; font-size:10.5px; font-weight:700; background:var(--border-2); color:var(--text-muted); vertical-align:middle; }
+  .modal-tab.active .tab-count-badge{ background:var(--accent-soft); color:var(--accent-dark); }
 
   /* 책 수정 모달 상단 히어로 헤더 - 추가 모드는 간단한 타이틀만, 수정 모드는 표지+제목+메타+별점.
      닫기(×) 버튼은 둘 다 헤더 안쪽에 포함시켜서 카드 바깥에 따로 뜨지 않게 함 */
@@ -398,11 +422,15 @@
   /* 표지를 눌러서 바꿀 수 있다는 걸 알 수 있게 작은 편집 배지를 겹쳐 둠 */
   .modal-hero-cover-badge{ position:absolute; bottom:-4px; right:-4px; width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(0,0,0,0.3); }
   .modal-hero-cover-badge svg{ width:11px; height:11px; }
-  .modal-hero-info{ min-width:0; flex:1; }
-  .modal-hero-title-row{ display:flex; align-items:flex-start; gap:4px; cursor:pointer; margin-bottom:5px; }
-  .modal-hero-title{ flex:1; min-width:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; margin-bottom:0; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  /* 우측 상단에 떠 있는 닫기(×)/다시검색/정보 아이콘 칼럼과 겹치지 않게, 제목 줄의
+     폭 자체를 그 칼럼 너비만큼 미리 줄여둠(세로 위치와 무관하게 항상 안전) */
+  .modal-hero-info{ min-width:0; flex:1; padding-right:42px; }
+  /* 연필 아이콘이 제목 바로 옆에 붙도록 제목 쪽은 flex:1로 억지로 늘리지 않고
+     내용 크기만큼만 차지하게 함(길면 줄어들면서 line-clamp가 그대로 작동) */
+  .modal-hero-title-row{ display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:5px; }
+  .modal-hero-title{ flex:0 1 auto; min-width:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; margin-bottom:0; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .modal-hero-title-input{ flex:1; min-width:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; border:none; border-bottom:1.5px solid var(--accent); background:transparent; padding:0 0 2px; outline:none; font-family:'Inter',sans-serif; }
-  .hero-edit-icon{ width:12px; height:12px; flex-shrink:0; margin-top:4px; color:var(--text-muted); opacity:0.7; }
+  .hero-edit-icon{ width:12px; height:12px; flex-shrink:0; color:var(--text-muted); opacity:0.7; }
   .modal-hero-meta{ font-size:11.5px; color:var(--text-muted); font-weight:600; margin-bottom:4px; }
   .modal-hero-rating{ font-size:12.5px; color:var(--star); font-weight:700; }
 
@@ -419,7 +447,7 @@
   .field-row .field input{ text-align:center; }
   .field label{ display:block; font-size:10.5px; letter-spacing:0.02em; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:6px; }
   /* 페이지 수/태그 라벨 줄 높이를 맞춰서 두 입력칸 시작선이 어긋나지 않게 함 */
-  .field-label-row, #pagesLabel{ min-height:22px; display:flex; align-items:center; }
+  .field-label-row, .stat-field-label{ min-height:22px; display:flex; align-items:center; }
   .field-label-row{ justify-content:space-between; margin-bottom:6px; }
   .field-label-row label{ margin-bottom:0; }
   .tag-fetch-btn{ background:var(--accent-soft); border:none; border-radius:20px; padding:4px 11px; font-size:10.5px; letter-spacing:0.02em; font-weight:700; color:var(--accent-dark); cursor:pointer; text-transform:none; }
@@ -439,7 +467,10 @@
   .field input[type="date"]{ min-width:0; padding:11px 10px; text-align:center; }
   /* 페이지 수/날짜/읽은 기간 배지의 높이를 모두 맞춰서 줄이 흔들리지 않게 함 */
   #pagesInput, .field input[type="date"], .read-duration-badge{ height:42px; box-sizing:border-box; font-size:14px; }
-  #pagesInput{ text-align:center; padding:9px; }
+  /* number 타입의 기본 스피너(▲▼)가 오른쪽 자리를 차지해서 숫자가 가운데보다
+     왼쪽으로 치우쳐 보였음 - 스피너를 완전히 없애고 순수하게 중앙 정렬만 남김 */
+  #pagesInput{ text-align:center; padding:0 12px; -moz-appearance:textfield; appearance:textfield; }
+  #pagesInput::-webkit-outer-spin-button, #pagesInput::-webkit-inner-spin-button{ -webkit-appearance:none; appearance:none; margin:0; }
   .read-duration-badge{ display:flex; align-items:center; justify-content:center; border:1.5px solid var(--border-2); border-radius:10px; background:var(--bg); color:var(--text-muted); font-weight:700; }
   .field textarea{ resize:vertical; min-height:96px; font-size:14px; line-height:1.5; }
   /* 나의 리뷰(감상)는 연한 틴트 배경의 메모 카드로, 아래 인상 깊은 문구(인용구)와
@@ -524,7 +555,10 @@
   .img-mgr-actions{ display:flex; gap:6px; }
   .img-mgr-actions button{ flex:1; background:var(--bg); border:1.5px solid var(--border-2); color:var(--text); border-radius:10px; padding:9px 4px; font-size:11.5px; font-weight:700; cursor:pointer; }
   .img-mgr-actions button.danger{ color:var(--danger); border-color:#f3c9c9; }
-  .img-mgr-actions button:disabled{ opacity:0.5; cursor:default; }
+  .img-mgr-actions button:disabled{ opacity:0.4; cursor:default; }
+  /* 지울 이미지가 없을 때는 빨간색 "삭제"가 아니라 그냥 연한 회색으로 비활성 표시 */
+  .img-mgr-actions button.danger:disabled{ color:var(--text-muted); border-color:var(--border-2); }
+  .refresh-icon{ width:15px; height:15px; vertical-align:-3px; margin-right:4px; }
   /* 예전 형광펜 기능으로 저장된 문구는 .qf-quote-text/.today-quote-text 안에서
      계속 색이 보이게 유지함(과거 데이터 보존용) - 새로 칠하는 UI 자체는 제거함 */
   .qf-quote-text mark, .today-quote-text mark{ border-radius:3px; padding:1px 0; color:#2b2b2b; }
@@ -630,7 +664,7 @@
 
     <div class="modal-tabs">
       <button type="button" class="modal-tab active" id="modalTabBasicBtn" onclick="switchModalTab('basic')">기본 정보</button>
-      <button type="button" class="modal-tab" id="modalTabReviewBtn" onclick="switchModalTab('review')">문구</button>
+      <button type="button" class="modal-tab" id="modalTabReviewBtn" onclick="switchModalTab('review')">인용문<span class="tab-count-badge hidden" id="quoteTabBadge">0</span></button>
     </div>
 
     <div id="modalTabBasic">
@@ -670,8 +704,8 @@
       <div class="field" id="dateField"><label>완독 날짜</label><input id="dateInput" type="date"></div>
     </div>
     <div class="field-row">
-      <div class="field" id="pagesField"><label id="pagesLabel">페이지 수</label><input id="pagesInput" type="number" placeholder="예: 472" min="1" inputmode="numeric"></div>
-      <div class="field" id="readDurationField"><label>읽은 기간</label><div class="read-duration-badge" id="readDurationBadge">-</div></div>
+      <div class="field" id="pagesField"><label id="pagesLabel" class="stat-field-label">페이지 수</label><input id="pagesInput" type="number" placeholder="예: 472" min="1" inputmode="numeric"></div>
+      <div class="field" id="readDurationField"><label class="stat-field-label">읽은 기간</label><div class="read-duration-badge" id="readDurationBadge">-</div></div>
     </div>
     <div class="field" id="tagsField">
       <div class="field-label-row"><label>태그 / 장르</label><button type="button" class="tag-fetch-btn" id="tagFetchBtn" onclick="fetchTagsFromApi()">불러오기</button></div>
@@ -726,7 +760,7 @@
       <button class="card-close" onclick="closeSpineManagerModal()">&times;</button>
     </div>
     <div class="card-body">
-      <button type="button" class="btn-secondary" onclick="imgMgrFetchBoth()" id="imgMgrFetchBothBtn">↻ 둘 다 새로 불러오기</button>
+      <button type="button" class="btn-secondary" onclick="imgMgrFetchBoth()" id="imgMgrFetchBothBtn"><svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span id="imgMgrFetchBothLabel">둘 다 새로 불러오기</span></button>
       <div class="card-divider"></div>
       <div class="img-mgr-section">
         <div class="img-mgr-head">표지 이미지</div>
@@ -734,7 +768,7 @@
         <div class="img-mgr-actions">
           <button type="button" onclick="imgMgrFetchCover()" id="imgMgrCoverFetchBtn">새로 불러오기</button>
           <button type="button" onclick="imgMgrUrlPrompt('cover')">URL 직접 입력</button>
-          <button type="button" class="danger" onclick="imgMgrDelete('cover')">삭제</button>
+          <button type="button" class="danger" id="imgMgrCoverDeleteBtn" onclick="imgMgrDelete('cover')">삭제</button>
         </div>
       </div>
       <div class="card-divider"></div>
@@ -744,7 +778,7 @@
         <div class="img-mgr-actions">
           <button type="button" onclick="imgMgrFetchSpine()" id="imgMgrSpineFetchBtn">새로 불러오기</button>
           <button type="button" onclick="imgMgrUrlPrompt('spine')">URL 직접 입력</button>
-          <button type="button" class="danger" onclick="imgMgrDelete('spine')">삭제</button>
+          <button type="button" class="danger" id="imgMgrSpineDeleteBtn" onclick="imgMgrDelete('spine')">삭제</button>
         </div>
       </div>
     </div>
@@ -1571,12 +1605,13 @@ function renderQuotesContainer(){
   el.querySelectorAll('.quote-entry').forEach(observeQuoteGrow);
   updateQuoteTabLabel();
 }
-// 두 번째 탭 이름에 인용문 개수를 실시간으로 보여줌("문구" / "문구 3")
+// 두 번째 탭("인용문") 옆 알약 배지에 개수를 실시간으로 보여줌 - 0개면 숨김
 function updateQuoteTabLabel(){
-  const btn = document.getElementById('modalTabReviewBtn');
-  if(!btn) return;
+  const badge = document.getElementById('quoteTabBadge');
+  if(!badge) return;
   const n = currentQuotes.length;
-  btn.textContent = n>0 ? `문구 ${n}` : '문구';
+  badge.textContent = n;
+  badge.classList.toggle('hidden', n===0);
 }
 let quoteGrowObserver = null;
 function observeQuoteGrow(entryEl){
@@ -2224,6 +2259,11 @@ function renderSpineManagerPreviews(){
       ? `<img src="${selectedSpineImage}">`
       : `<div class="img-mgr-empty">책등 이미지 없음(표지로 대체 중)</div>`;
   }
+  // 이미지가 없을 때 삭제 버튼을 눌러도 의미가 없으니 비활성화해서 바로 알 수 있게 함
+  const coverDelBtn = document.getElementById('imgMgrCoverDeleteBtn');
+  if(coverDelBtn) coverDelBtn.disabled = !selectedCover;
+  const spineDelBtn = document.getElementById('imgMgrSpineDeleteBtn');
+  if(spineDelBtn) spineDelBtn.disabled = !selectedSpineImage;
 }
 // 이미지 관리 창의 변경은 "저장하기"를 거치지 않고 바로 그 책에 반영·동기화함
 // (기존 clearSpineImage()가 하던 방식과 동일) - 히어로 카드도 즉시 새로 그림
@@ -2284,9 +2324,11 @@ async function imgMgrFetchSpine(){
 }
 async function imgMgrFetchBoth(){
   const btn = document.getElementById('imgMgrFetchBothBtn');
-  if(btn){ btn.disabled=true; btn.textContent='불러오는 중...'; }
+  const label = document.getElementById('imgMgrFetchBothLabel');
+  if(btn){ btn.disabled=true; }
+  if(label){ label.textContent='불러오는 중...'; }
   try{ await imgMgrFetchCover(); await imgMgrFetchSpine(); }
-  finally{ if(btn){ btn.disabled=false; btn.textContent='↻ 둘 다 새로 불러오기'; } }
+  finally{ if(btn){ btn.disabled=false; } if(label){ label.textContent='둘 다 새로 불러오기'; } }
 }
 function imgMgrUrlPrompt(kind){
   const book = books.find(b=>b.id===editingId);
@@ -2741,12 +2783,30 @@ function renderBookcaseHtml(sorted){
   const panelScale = currentPanelScale();
   const style = getStackStyle();
   const tierH = Math.round(168 * panelScale);
-  const boardH = Math.max(6, Math.round(10 * panelScale));
-  const period = tierH + boardH;
   // 책장 높이는 항상 실제 내용(줄 수)만큼만 - 억지로 빈 칸을 더 넣지 않음. 그래서
   // 줄 수가 몇 개든 높이는 정확히 (줄 수*tierH + (줄 수-1)*boardH)가 되고, 선반
-  // 무늬를 맨 위 기준으로 반복해도 매 줄 사이의 경계선과 항상 딱 들어맞음
-  const boardsBg = `repeating-linear-gradient(to bottom, transparent 0px, transparent ${tierH}px, var(--case-board) ${tierH}px, var(--case-board) ${period}px)`;
+  // 무늬를 맨 위 기준으로 반복해도 매 줄 사이의 경계선과 항상 딱 들어맞음.
+  // 선반 한 단을 다시 윗면(책이 닿는 밝은 오크 면)과 앞면(선반 두께, 어두운 오크
+  // 면)으로 나눠서 두 면이 있는 매끈한 원목 선반처럼 보이게 함(나무결 줄무늬는 안 씀).
+  // 책들이 선반 위에 좀 더 안정감 있게 얹혀 보이도록 앞면 두께를 윗면보다 더 두툼하게 줌
+  const boardHBase = Math.max(6, Math.round(10 * panelScale));
+  const topFaceH = Math.max(2, Math.round(boardHBase*0.55));
+  const frontFaceH = Math.max(2, boardHBase-topFaceH) + Math.max(4, Math.round(5*panelScale));
+  const boardH = topFaceH + frontFaceH;
+  const period = tierH + boardH;
+  // 책이 서는 투명 구간이 끝나는 지점(선반 윗면이 시작되는 지점)엔 아주 옅은 접촉
+  // 그림자를, 선반 앞면이 끝나는 지점(선반 아래쪽)엔 부드러운 드롭 섀도우를 깔아서
+  // 다음 반복 구간의 투명한 책 자리와 이음매 없이 자연스럽게 이어지게 함
+  const shadowFadeH = Math.min(3, topFaceH);
+  const dropShadowH = Math.min(3, frontFaceH);
+  const boardsBg = `repeating-linear-gradient(to bottom,
+    transparent 0px, transparent ${tierH-1}px,
+    rgba(0,0,0,0.22) ${tierH}px,
+    var(--shelf-top-a) ${tierH+shadowFadeH}px,
+    var(--shelf-top-b) ${tierH+topFaceH}px,
+    var(--shelf-front-a) ${tierH+topFaceH+1}px,
+    var(--shelf-front-b) ${period-dropShadowH}px,
+    transparent ${period}px)`;
   let html = `<div class="bookcase"><div class="bookcase-books" style="gap:${boardH}px 2px;background-image:${boardsBg};background-size:100% ${period}px;background-repeat:repeat-y;background-position:top left;">`;
   sorted.forEach((book,i)=>{
     // 배열은 항상 오래된순(뒤쪽이 최신)으로 받음 - 맨 마지막(최신) 책만 왼쪽 이웃에
@@ -2762,10 +2822,10 @@ function renderBookcaseHtml(sorted){
     // 않고 필요 이상으로 떨어지지도 않게 딱 맞닿는 정도로 맞춤
     const tiltAngle = 6;
     const tiltMargin = Math.round(bookH * Math.sin(tiltAngle*Math.PI/180)) + 1;
-    // 기본 모서리 반경(4px)이 화면 배율(panelScale)에 안 맞춰져 있어서 화면이 넓을수록
-    // 상대적으로 거의 안 보였음 - 책장에 꽂기에서는 화면 크기에 비례해서 키움
-    const bookRadius = Math.max(3, Math.round(4*panelScale));
-    const extraStyle = `height:${bookH}px;border-radius:${bookRadius}px;` + (isLast ? `transform:rotate(-${tiltAngle}deg);transform-origin:bottom right;margin-left:${tiltMargin}px;` : '');
+    // 책등 모서리는 거의 직각(1px)에 가깝게 또렷이 보이게 함 - 이 인라인 스타일이
+    // .bookcase-books .shelf-spine{border-radius:1px} CSS보다 항상 우선 적용되므로
+    // 여기서도 같은 값(1px)으로 맞춰줌
+    const extraStyle = `height:${bookH}px;border-radius:1px;` + (isLast ? `transform:rotate(-${tiltAngle}deg);transform-origin:bottom right;margin-left:${tiltMargin}px;` : '');
     const spineHtml = spineUnitHtml(book, tierH, style, '', extraStyle, '');
     // 책마다 높이가 달라지면 그 줄(flex-wrap 한 줄)의 실제 높이도 제일 큰 책 기준으로
     // 줄어들어서, 미리 계산해둔 선반 배경 간격(period)과 안 맞아 선반이 어긋나 보임 -
