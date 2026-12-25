@@ -414,6 +414,15 @@
   @media(min-width:640px){ #addModal .card-top{ padding:20px 20px 12px; } }
   .card-body{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; padding:14px 18px 18px; }
   @media(min-width:640px){ .card-body{ padding:16px 24px 20px; } }
+  /* 아이폰 키보드가 올라와도 입력 중인 줄(특히 리뷰 마지막 줄)이 키보드 바로 위
+     경계에 바짝 붙지 않도록 스크롤 여유 공간을 둠 */
+  #addModal .card-body{ padding-bottom:32px; scroll-padding-bottom:28px; }
+  /* 키보드가 열려 visualViewport가 줄어든 동안(JS가 .keyboard-open을 토글) 히어로
+     카드를 컴팩트하게 줄여서 본문(.card-body) 쓰는 공간을 더 확보함 */
+  #addModal.keyboard-open .card-top{ padding-top:8px; padding-bottom:6px; }
+  #addModal.keyboard-open .modal-hero{ padding:8px; }
+  #addModal.keyboard-open .modal-hero-cover, #addModal.keyboard-open .modal-hero-cover-fallback{ width:40px; height:58px; }
+  #addModal.keyboard-open .modal-hero-simple .ct{ font-size:16px; }
   .card-footer{ flex-shrink:0; padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--border); background:var(--surface); }
   @media(min-width:640px){ .card-footer{ padding:14px 24px 20px; } }
   .card-top .ct{ font-size:17px; font-weight:800; letter-spacing:-0.01em; }
@@ -1010,6 +1019,63 @@ function unlockBodyScroll(){
     document.body.classList.remove('scroll-locked');
   }
 }
+
+// 아이폰(iOS Safari)은 키보드가 올라와도 window.innerHeight는 그대로라, 92dvh로 고정된
+// #addModal .card가 키보드 뒤로 가려짐 - visualViewport(키보드 높이만큼 실제로 줄어든
+// 보이는 영역)를 따라 카드 높이를 직접 줄여줘서 맨 아래(저장 버튼)까지 항상 스크롤해서
+// 볼 수 있게 함. 모달이 열릴 때 시작하고, 닫힐 때 반드시 리스너를 떼어 다음에 열리는
+// 다른 모달에 영향이 없게 함
+let addModalVvHandler = null;
+function startAddModalKeyboardSync(){
+  if(!window.visualViewport) return;
+  stopAddModalKeyboardSync(); // 혹시 모를 중복 호출 시 이전 리스너가 남지 않게 함
+  const modal = document.getElementById('addModal');
+  const card = modal.querySelector('.card');
+  if(!card) return;
+  const sync = ()=>{
+    const vv = window.visualViewport;
+    // 키보드가 올라오면 보이는 영역(vv.height)이 전체 창 높이보다 뚜렷하게 줄어듦
+    const keyboardOpen = vv.height < window.innerHeight*0.78;
+    if(keyboardOpen){
+      // #addModal은 기본 position:fixed;inset:0(= top/bottom 둘 다 0)인데, 여기에
+      // top:0 + 명시적 height를 같이 주면 CSS가 서로 안 맞는(overconstrained) top/
+      // height/bottom 중 bottom을 무시해줘서, 실질적으로 위쪽(top:0)에 붙은 채
+      // 키보드 위 보이는 영역 높이(vv.height)만큼만 차지하게 됨 - 그 안에서
+      // align-items:flex-end인 카드가 바로 그 보이는 영역 맨 아래에 자연스럽게
+      // 붙어서, 더 이상 카드 하단(저장 버튼 등)이 키보드 뒤로 가려지지 않음
+      const vh = Math.round(vv.height);
+      modal.style.top = '0px';
+      modal.style.height = vh+'px';
+      const h = Math.max(200, vh - 8);
+      card.style.height = h+'px';
+      card.style.maxHeight = h+'px';
+      modal.classList.add('keyboard-open');
+    }else{
+      modal.style.top = '';
+      modal.style.height = '';
+      card.style.height = '';
+      card.style.maxHeight = '';
+      modal.classList.remove('keyboard-open');
+    }
+  };
+  addModalVvHandler = sync;
+  window.visualViewport.addEventListener('resize', sync);
+  window.visualViewport.addEventListener('scroll', sync);
+  sync();
+}
+function stopAddModalKeyboardSync(){
+  if(window.visualViewport && addModalVvHandler){
+    window.visualViewport.removeEventListener('resize', addModalVvHandler);
+    window.visualViewport.removeEventListener('scroll', addModalVvHandler);
+  }
+  addModalVvHandler = null;
+  const modal = document.getElementById('addModal');
+  const card = modal.querySelector('.card');
+  modal.style.top = ''; modal.style.height = '';
+  if(card){ card.style.height=''; card.style.maxHeight=''; }
+  modal.classList.remove('keyboard-open');
+}
+
 let currentQuotes = [];
 // 멈춤 구간들 - {from, to} 목록. to가 없으면(null) 아직 안 끝난(현재 멈춰있는) 구간
 let currentPausedPeriods = [];
@@ -1830,8 +1896,18 @@ function addSelectedExtractedQuotes(){
 // 나의 리뷰·인용문·내 생각 칸 모두 길이 제한 없이 계속 늘어남
 function autoGrowQuote(el){
   if(!el) return;
+  // 높이를 재는 동안 잠깐 'auto'로 줄이면 .card-body의 스크롤 가능 범위도 잠깐
+  // 줄어들어서, 브라우저가 현재 scrollTop을 그 줄어든 범위에 맞춰 강제로 잘라버림
+  // (늘렸을 때 되돌아오지 않고 그대로 화면이 위로 휙 튀어 보이던 원인) - 재는 동안의
+  // scrollTop을 저장해뒀다가 그대로 복원해서 스크롤이 절대 튀지 않게 함
+  const scrollParent = el.closest('.card-body');
+  const savedScrollTop = scrollParent ? scrollParent.scrollTop : null;
+  const prevHeight = el.style.height;
   el.style.height = 'auto';
-  el.style.height = el.scrollHeight + 'px';
+  const newHeight = el.scrollHeight + 'px';
+  // 실제로 높이가 달라질 때만 갱신 - 같으면 불필요한 레이아웃 재계산을 피함
+  el.style.height = (newHeight===prevHeight) ? prevHeight : newHeight;
+  if(scrollParent && savedScrollTop!==null) scrollParent.scrollTop = savedScrollTop;
 }
 // 폰트가 늦게 로드되면 그 전엔 대체 서체 기준으로 높이를 쟀을 수 있어서 실제
 // 폰트가 적용된 뒤 높이가 모자랄 수 있음 - 폰트 로딩이 끝나면 그 시점에 보이는
@@ -2199,6 +2275,7 @@ function openAddModal(defaultStatus){
   setStatus(defaultStatus || 'completed');
   document.getElementById('addModal').classList.remove('hidden');
   lockBodyScroll();
+  startAddModalKeyboardSync();
   setTimeout(()=>document.getElementById('searchInput').focus(),50);
 }
 
@@ -2253,6 +2330,7 @@ function openEditModal(id){
   document.getElementById('finishBtn').classList.toggle('hidden', book.status!=='reading' && book.status!=='paused');
   document.getElementById('addModal').classList.remove('hidden');
   lockBodyScroll();
+  startAddModalKeyboardSync();
   // renderQuotesContainer()에서 건 IntersectionObserver가 모달이 실제로 보이게 된
   // 지금부터 화면 근처 문구 칸들의 높이를 알아서 맞춰줌(위 참고)
   // 리뷰도 마찬가지로 모달이 display:none인 동안엔 scrollHeight가 0이라, 보이게 된
@@ -2268,6 +2346,7 @@ function closeAddModal(){
     closeSpineManagerModal();
   }
   document.getElementById('addModal').classList.add('hidden');
+  stopAddModalKeyboardSync();
   resetModalFields();
   selectedCover=null; selectedDepthMm=null; selectedSpineMm=null; currentRating=0; editingId=null;
   selectedAuthor=''; selectedAladinItemId=null; selectedExtraInfo=null; selectedSpineImage=null; spineImageLoaded=false;
