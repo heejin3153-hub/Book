@@ -49,6 +49,7 @@
        무관하게 항상 같은 색(차콜 철제 프레임 + 오크 선반 + 짙은 뒷판)으로 고정함 */
     --case-frame-a:#3f4247; --case-frame-b:#2f3236; --case-backwall:#1d2025;
     --shelf-top-a:#c4a37d; --shelf-top-b:#a3815b; --shelf-front-a:#94724e; --shelf-front-b:#7a5c3d;
+    --topbar-bg:rgba(255,255,255,0.88);
     --review-card-bg:#f6f5fb; --quote-card-bg:#f8f8fc;
   }
   html[data-theme="dark"]{
@@ -57,6 +58,7 @@
     --text:#eeeef0; --text-muted:#9494a0;
     --accent:#8080e8; --accent-soft:#26264a; --accent-dark:#a0a0f0;
     --danger:#f27272; --star:#f5bb45; --green:#57c397;
+    --topbar-bg:rgba(17,17,20,0.88);
     --review-card-bg:#20202e; --quote-card-bg:#1d1d27;
   }
   html[data-theme="light"]{ color-scheme: light; }
@@ -80,7 +82,14 @@
   .subtitle{ color:var(--text-muted); font-size:13px; margin:0 0 4px; font-weight:500; }
 
   /* 상단 1줄 바 - 왼쪽 메뉴, 가운데 현재 화면 이름, 오른쪽 책 추가(기존 탭+⋯+FAB를 대체) */
-  .topbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; position:sticky; top:10px; z-index:10; }
+  /* 스크롤하면 어두운 책장 뒷판 위에서도 제목이 읽히도록 반투명 배경+블러를 깖. 배경이
+     상태바 영역까지 덮게 .wrap의 위/좌우 여백만큼 음수 마진으로 넓히고 같은 값을 패딩으로
+     되돌려서, 스크롤 전 버튼/제목 위치는 그대로 유지됨(top:-18px = 고정 시 위 여백 10px) */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; position:sticky; top:-18px; z-index:10;
+    margin:calc(-28px - env(safe-area-inset-top, 0px)) -16px 8px; padding:calc(28px + env(safe-area-inset-top, 0px)) 16px 9px;
+    background:var(--topbar-bg); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); }
+  /* 위시리스트로 자동 스크롤할 때 섹션 제목이 상단 바에 가리지 않게 함 */
+  .wishlist-section{ scroll-margin-top:calc(66px + env(safe-area-inset-top, 0px)); }
   .topbar-btn{ background:var(--surface); border:1px solid var(--border); color:var(--text); width:38px; height:38px; border-radius:11px; font-size:18px; cursor:pointer; flex-shrink:0; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 2px rgba(0,0,0,0.03); }
   .topbar-btn:active{ background:var(--accent-soft); color:var(--accent-dark); }
   .topbar-title{ font-size:15px; font-weight:800; color:var(--text); }
@@ -242,14 +251,17 @@
     content:''; position:absolute; top:-7px; left:0; width:100%; height:8px;
     background:
       linear-gradient(to bottom, rgba(0,0,0,0.10), transparent 55%),
-      linear-gradient(to right, #f4f1ea, #dcd6c9);
+      linear-gradient(to right, #f2efe8, #cfc8b8);
     transform:skewX(-20deg); transform-origin:bottom left;
     border-radius:1px 1px 0 0; z-index:2; pointer-events:none;
   }
-  /* 책등 좌우 가장자리에만 아주 옅은 음영을 더해 입체감을 냄 - 가로줄/장식선은 없음 */
+  /* 책등 좌우 가장자리에만 아주 옅은 음영을 더해 입체감을 냄 - 가로줄/장식선은 없음.
+     첫 번째 레이어는 밝은 책도 구분되도록 책등과 종이 윗면 경계에 까는 1px 그림자 */
   .bookcase-books .shelf-spine::after{
     content:''; position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:inherit;
-    background:linear-gradient(to right, rgba(0,0,0,0.12) 0%, transparent 6%, transparent 90%, rgba(0,0,0,0.16) 100%);
+    background:
+      linear-gradient(rgba(0,0,0,0.08), rgba(0,0,0,0.08)) 0 1px / 100% 1px no-repeat,
+      linear-gradient(to right, rgba(0,0,0,0.12) 0%, transparent 6%, transparent 90%, rgba(0,0,0,0.16) 100%);
   }
   /* 책등 이미지가 없는 책(색+제목 막대)의 폭이 책 쌓기보다 좁아진 만큼, 볼드체라 크기를
      줄여도 잘 읽혀서 글씨 크기도 같이 줄임 */
@@ -2791,22 +2803,23 @@ function renderBookcaseHtml(sorted){
   // 책들이 선반 위에 좀 더 안정감 있게 얹혀 보이도록 앞면 두께를 윗면보다 더 두툼하게 줌
   const boardHBase = Math.max(6, Math.round(10 * panelScale));
   const topFaceH = Math.max(2, Math.round(boardHBase*0.55));
-  const frontFaceH = Math.max(2, boardHBase-topFaceH) + Math.max(4, Math.round(5*panelScale));
+  // (화면 폭에 비례하되 14~18px 사이로 제한)
+  const frontFaceH = Math.min(18, Math.max(14, Math.round(15*panelScale)));
   const boardH = topFaceH + frontFaceH;
   const period = tierH + boardH;
   // 책이 서는 투명 구간이 끝나는 지점(선반 윗면이 시작되는 지점)엔 아주 옅은 접촉
-  // 그림자를, 선반 앞면이 끝나는 지점(선반 아래쪽)엔 부드러운 드롭 섀도우를 깔아서
-  // 다음 반복 구간의 투명한 책 자리와 이음매 없이 자연스럽게 이어지게 함
+  // 그림자를, 선반 바로 아래(다음 반복 구간의 맨 위)엔 뒷판으로 넓게 퍼지는
+  // 드롭 섀도우를 깖 - 앞면 두께를 깎아먹지 않고, 줄 높이 계산에도 영향이 없음
   const shadowFadeH = Math.min(3, topFaceH);
-  const dropShadowH = Math.min(3, frontFaceH);
+  const dropShadowH = Math.max(10, Math.round(12*panelScale));
   const boardsBg = `repeating-linear-gradient(to bottom,
-    transparent 0px, transparent ${tierH-1}px,
+    rgba(0,0,0,0.5) 0px, rgba(0,0,0,0.2) ${Math.round(dropShadowH*0.45)}px,
+    transparent ${dropShadowH}px, transparent ${tierH-1}px,
     rgba(0,0,0,0.22) ${tierH}px,
     var(--shelf-top-a) ${tierH+shadowFadeH}px,
     var(--shelf-top-b) ${tierH+topFaceH}px,
     var(--shelf-front-a) ${tierH+topFaceH+1}px,
-    var(--shelf-front-b) ${period-dropShadowH}px,
-    transparent ${period}px)`;
+    var(--shelf-front-b) ${period}px)`;
   let html = `<div class="bookcase"><div class="bookcase-books" style="gap:${boardH}px 2px;background-image:${boardsBg};background-size:100% ${period}px;background-repeat:repeat-y;background-position:top left;">`;
   sorted.forEach((book,i)=>{
     // 배열은 항상 오래된순(뒤쪽이 최신)으로 받음 - 맨 마지막(최신) 책만 왼쪽 이웃에
