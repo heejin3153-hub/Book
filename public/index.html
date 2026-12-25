@@ -426,6 +426,9 @@
   #addModal.keyboard-open .modal-hero{ padding:8px; }
   #addModal.keyboard-open .modal-hero-cover, #addModal.keyboard-open .modal-hero-cover-fallback{ width:40px; height:58px; }
   #addModal.keyboard-open .modal-hero-simple .ct{ font-size:16px; }
+  /* 키보드가 화면 맨 아래 홈 인디케이터 영역까지 덮으므로, 그 여유분을 위한
+     env(safe-area-inset-bottom) 패딩은 키보드가 열린 동안엔 필요 없음 */
+  #addModal.keyboard-open .card-footer{ padding-bottom:12px; }
   .card-footer{ flex-shrink:0; padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--border); background:var(--surface); }
   @media(min-width:640px){ .card-footer{ padding:14px 24px 20px; } }
   .card-top .ct{ font-size:17px; font-weight:800; letter-spacing:-0.01em; }
@@ -1024,19 +1027,20 @@ function unlockBodyScroll(){
   }
 }
 
-// 아이폰에서 position:fixed 모달의 top/height를 visualViewport 수치에 맞춰 JS로
-// 직접 흉내내는 방식은 iOS가 키보드를 올리며 visualViewport 자체를 밀어내는 시점이
-// 기기/상황마다 달라서 실기기에서 계속 모달 하단과 키보드 사이에 틈이 생겼음(여러 번
-// 확인). 대신 뷰포트 메타에 interactive-widget=resizes-content를 줘서, 키보드가
-// 올라오면 브라우저가 레이아웃 뷰포트 자체(따라서 92dvh, position:fixed;inset:0 등)를
-// 실제로 줄여주게 함 - 이러면 모달이 알아서 키보드 위에 자연스럽게 자리잡아서 더 이상
-// JS로 위치/높이를 직접 계산할 필요가 없음. 남은 건 키보드가 올라온 동안 히어로
-// 카드를 컴팩트하게 줄이는 것뿐이라, window.innerHeight(이제 키보드 크기만큼 같이
-// 줄어듦)를 모달이 열릴 때의 원래 높이와 비교해서 .keyboard-open만 토글해줌
+// 뷰포트 메타의 interactive-widget=resizes-content는 실제로는 iOS Safari가 아직
+// 지원하지 않음(Can I use/WebKit 버그 259770 기준 iOS 26.x까지 미구현) - 그래서
+// #addModal의 top/height를 직접 흉내내는 이전 시도들 대신, 이번엔 #addModal 자체는
+// 절대 건드리지 않고(항상 position:fixed;inset:0 전체 화면 유지 - 딤 배경이 잘리는
+// 일이 없음) .card만 키보드 높이만큼 위로 띄우는 방식으로 감. 키보드가 iOS 레이아웃
+// 뷰포트(window.innerHeight)는 그대로 둔 채 visualViewport(보이는 영역)만 줄이고
+// 밀어내므로, "레이아웃 뷰포트 맨 아래"와 "실제 보이는 영역 맨 아래" 사이의 간격이
+// 곧 키보드가 가리는 높이(kb)임 - 이 kb만큼 .card에 margin-bottom을 줘서
+// align-items:flex-end인 카드를 정확히 그 보이는 영역 맨 아래(키보드 바로 위)까지
+// 끌어올리고, max-height도 보이는 영역 높이에 맞게 줄여 카드 전체가 그 안에 들어가게 함
 // ?vvdebug=1로 접속했을 때만, 실기기에서 window.innerHeight/visualViewport 수치를
 // 바로 눈으로 확인할 수 있게 모달 좌상단에 작게 표시함(평소엔 항상 숨김)
 const vvDebugEnabled = (new URLSearchParams(location.search)).get('vvdebug')==='1';
-function updateVvDebugOverlay(){
+function updateVvDebugOverlay(kb){
   if(!vvDebugEnabled) return;
   const el = document.getElementById('vvDebugOverlay');
   if(!el) return;
@@ -1044,22 +1048,35 @@ function updateVvDebugOverlay(){
   const ih = window.innerHeight;
   const vh = vv ? Math.round(vv.height) : null;
   const vt = vv ? Math.round(vv.offsetTop) : null;
-  const kb = vv ? Math.max(0, Math.round(ih - (vv.height+vv.offsetTop))) : null;
   el.textContent = `ih:${ih} vv.h:${vh} vv.top:${vt} kb:${kb}`;
   el.classList.remove('hidden');
 }
-let addModalFullHeight = 0;
 let addModalResizeHandler = null;
 let addModalFocusHandler = null;
 let addModalResyncTimers = [];
 function startAddModalKeyboardSync(){
   stopAddModalKeyboardSync();
   const modal = document.getElementById('addModal');
-  addModalFullHeight = window.innerHeight;
+  const card = modal.querySelector('.card');
+  if(!card) return;
   const sync = ()=>{
-    const keyboardOpen = window.innerHeight < addModalFullHeight*0.78;
-    modal.classList.toggle('keyboard-open', keyboardOpen);
-    updateVvDebugOverlay();
+    const vv = window.visualViewport;
+    const ih = window.innerHeight;
+    // 키보드가 가리는 높이 추정치 - 레이아웃 뷰포트 맨 아래(ih)에서 실제 보이는
+    // 영역 맨 아래(vv.height+vv.offsetTop, iOS가 입력창을 보여주려 밀어낸 만큼까지
+    // 반영)까지의 차이
+    const kb = vv ? Math.max(0, Math.round(ih - (vv.height+vv.offsetTop))) : 0;
+    const keyboardOpen = kb > 80;
+    if(keyboardOpen){
+      card.style.marginBottom = kb+'px';
+      card.style.maxHeight = Math.max(240, Math.round(vv.height) - 8) + 'px';
+      modal.classList.add('keyboard-open');
+    }else{
+      card.style.marginBottom = '';
+      card.style.maxHeight = '';
+      modal.classList.remove('keyboard-open');
+    }
+    updateVvDebugOverlay(kb);
   };
   addModalResizeHandler = sync;
   window.addEventListener('resize', sync);
@@ -1079,6 +1096,7 @@ function startAddModalKeyboardSync(){
 }
 function stopAddModalKeyboardSync(){
   const modal = document.getElementById('addModal');
+  const card = modal.querySelector('.card');
   if(addModalResizeHandler){
     window.removeEventListener('resize', addModalResizeHandler);
     if(window.visualViewport){
@@ -1094,6 +1112,7 @@ function stopAddModalKeyboardSync(){
   addModalResyncTimers = [];
   addModalResizeHandler = null;
   addModalFocusHandler = null;
+  if(card){ card.style.marginBottom = ''; card.style.maxHeight = ''; }
   modal.classList.remove('keyboard-open');
   const dbg = document.getElementById('vvDebugOverlay');
   if(dbg) dbg.classList.add('hidden');
